@@ -9,15 +9,15 @@ import { usePenalty } from "../usePenalty";
 import { useCountdown, useGameClock } from "../useCountdown";
 import { Clock } from "../components/Clock";
 import { FinalScores } from "../components/FinalScores";
-import { playSound, unlockAudio } from "../sound";
+import { audioReady, onAudioState, playSound, unlockAudio } from "../sound";
 import { soundEvents } from "../soundEvents";
 import { store } from "../storage";
-import type { RoomState } from "../../shared/protocol";
+import type { ClientMsg, RoomState } from "../../shared/protocol";
 
 const MUTE_KEY = "mq-tv-muted";
 
 /** Plays the TV's sounds as the game changes. Needs one tap or key press first. */
-function useTvSound(state: RoomState | null, clock: { ms: number; paused: boolean } | null) {
+function useTvSound(state: RoomState | null, clock: { ms: number; paused: boolean } | null, send: (m: ClientMsg) => void) {
   const [enabled, setEnabled] = useState(false);
   const [muted, setMuted] = useState(() => store.get(MUTE_KEY) === "1");
   const prev = useRef<RoomState | null>(null);
@@ -27,7 +27,10 @@ function useTvSound(state: RoomState | null, clock: { ms: number; paused: boolea
 
   useEffect(() => {
     if (!state) return;
-    if (live) for (const e of soundEvents(prev.current, state)) playSound(e, volume);
+    if (live) {
+      for (const e of soundEvents(prev.current, state)) playSound(e, volume);
+      if (prev.current && state.sound.test > prev.current.sound.test) playSound({ kind: "test" }, volume);
+    }
     prev.current = state;
   }, [state, live, volume]);
 
@@ -42,6 +45,23 @@ function useTvSound(state: RoomState | null, clock: { ms: number; paused: boolea
     setEnabled(ok);
     if (ok) { setMuted(false); store.set(MUTE_KEY, "0"); } // pressing Enable means they want sound
   };
+
+  // Any press on the TV (a remote key, a click or a tap) turns sound on, so nobody
+  // has to find the button. Browsers only allow audio after such a press.
+  useEffect(() => {
+    if (enabled) return;
+    const h = () => { void unlockAudio().then((ok) => { if (ok) setEnabled(true); }); };
+    window.addEventListener("keydown", h);
+    window.addEventListener("pointerdown", h);
+    return () => { window.removeEventListener("keydown", h); window.removeEventListener("pointerdown", h); };
+  }, [enabled]);
+
+  // If the TV browser suspends audio on its own, show the Enable button again.
+  useEffect(() => (enabled ? onAudioState((running) => setEnabled(running || audioReady())) : undefined), [enabled]);
+
+  // Let the host laptop know whether this TV can make sound.
+  const ready = enabled && !muted;
+  useEffect(() => { if (state) send({ t: "tvAudio", ready }); }, [ready, !!state]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleMute = () => setMuted((m) => { store.set(MUTE_KEY, m ? "0" : "1"); return !m; });
   return { enabled, muted, enable, toggleMute, hostOff: !!state && !state.sound.on };
 }
@@ -65,7 +85,7 @@ function useWakeLock() {
 }
 
 export function Tv({ code }: { code: string }) {
-  const { state, status, error } = useRoom({ join: { t: "join", code, role: "tv" } });
+  const { state, status, error, send } = useRoom({ join: { t: "join", code, role: "tv" } });
   const joinUrl = `${location.origin}/play/${code}`;
   const [qr, setQr] = useState("");
 
@@ -73,7 +93,7 @@ export function Tv({ code }: { code: string }) {
   const penalty = usePenalty(state?.penalty ?? null);
   const secsLeft = useCountdown(state?.countdown ?? null);
   const clock = useGameClock(state?.clock ?? null);
-  const sound = useTvSound(state, clock);
+  const sound = useTvSound(state, clock, send);
 
   useEffect(() => {
     QRCode.toDataURL(joinUrl, { margin: 1, width: 360, color: { dark: "#2a160d", light: "#f4e3c3" } }).then(setQr).catch(() => setQr(""));
@@ -115,7 +135,7 @@ export function Tv({ code }: { code: string }) {
           </section>
           <section className="lobbyrules">
             {!sound.enabled && (
-              <button className="big pri soundbtn" onClick={sound.enable} autoFocus>Enable sound on this TV</button>
+              <button className="big pri soundbtn" onClick={sound.enable} autoFocus>Enable sound on this TV (or press any button)</button>
             )}
             <HowTo />
             <p className="note big">{state.players.length === 0 ? "Waiting for players…" : `In the game: ${state.players.map((p) => p.name).join(", ")}`}</p>

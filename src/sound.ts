@@ -6,7 +6,20 @@ import type { SoundEvent } from "./soundEvents";
 
 let ctx: AudioContext | null = null;
 
+/**
+ * On iPhones and iPads, web page sound counts as "ambient" by default, so the
+ * silent switch or Silent Mode mutes it. Asking for the "playback" audio session
+ * (Safari 16.4 and later) makes the game sound like a video does, even in Silent Mode.
+ */
+function preferPlayback() {
+  const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (s && s.type !== "playback") {
+    try { s.type = "playback"; } catch { /* not allowed here */ }
+  }
+}
+
 function audio(): AudioContext | null {
+  preferPlayback();
   if (ctx) return ctx;
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return null;
@@ -14,8 +27,9 @@ function audio(): AudioContext | null {
   return ctx;
 }
 
-// A tenth of a second of silence as a WAV file. Some TV browsers only allow
-// Web Audio once an ordinary <audio> element has played during a key press.
+// A moment of silence as a WAV file. Some TV browsers only allow Web Audio once an
+// ordinary <audio> element has played during a key press, and on older iPads playing
+// one also moves the page's sound out of the Silent Mode ("ambient") category.
 const SILENCE = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAACAgICA";
 
 /** Call from a tap or key press. Returns true once the browser lets us play. */

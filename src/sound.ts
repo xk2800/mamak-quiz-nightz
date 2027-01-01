@@ -75,7 +75,7 @@ function tone(c: AudioContext, at: number, freq: number, dur: number, type: Osci
 // Each player gets their own buzz pitch, stepping up a pentatonic scale.
 const BUZZ_STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26];
 
-export function playSound(e: SoundEvent | { kind: "warn" } | { kind: "test" }, volume = 0.7) {
+export function playSound(e: SoundEvent | { kind: "warn" } | { kind: "test" } | { kind: "tick" }, volume = 0.7) {
   const c = ctx;
   if (!c || volume <= 0) return;
   if (c.state !== "running") {
@@ -103,6 +103,9 @@ export function playSound(e: SoundEvent | { kind: "warn" } | { kind: "test" }, v
     case "warn":
       tone(c, 0, 988, 0.15, "sine", v);
       tone(c, 0.25, 988, 0.15, "sine", v);
+      break;
+    case "tick":
+      tone(c, 0, 1320, 0.06, "square", v * 0.5);
       break;
     case "start":
       [392, 523, 659].forEach((f, i) => tone(c, i * 0.12, f, 0.3, "triangle", v));

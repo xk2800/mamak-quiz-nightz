@@ -9,8 +9,8 @@ const base: RoomState = {
     { id: "a", name: "Aina", score: 0, sips: 0, connected: true, manual: false },
     { id: "b", name: "Ben", score: 0, sips: 0, connected: true, manual: false },
   ],
-  used: {}, current: { k: "0-0", revealed: false, buzzOpen: true, buzzer: null, lockedOut: [], rightBy: null },
-  hostConnected: true, penalty: null, lastJudge: null, undone: 0, phoneQuestions: true, sound: { on: true, volume: 0.7, tvs: 0, tvReady: 0, test: 0 },
+  used: {}, current: { k: "0-0", revealed: false, buzzOpen: true, buzzer: null, lockedOut: [], rightBy: null, queue: [] },
+  hostConnected: true, penalty: null, lastJudge: null, undone: 0, answerSecs: 10, turn: null, phoneQuestions: true, sound: { on: true, volume: 0.7, tvs: 0, tvReady: 0, test: 0 },
 };
 const next = (patch: Partial<RoomState>): RoomState => ({ ...base, ...patch });
 
@@ -24,7 +24,7 @@ test("right and wrong answers each get their own sound", () => {
   const buzzed = next({ current: { ...base.current!, buzzOpen: false, buzzer: "a" } });
   const right = next({ current: { ...buzzed.current!, revealed: true, rightBy: "a" } });
   expect(soundEvents(buzzed, right)).toEqual([{ kind: "right" }]);
-  const wrong = next({ penalty: { id: 1, playerId: "a", sips: 1 }, current: { ...base.current!, lockedOut: ["a"] } });
+  const wrong = next({ penalty: { id: 1, playerId: "a", sips: 1, timedOut: false }, current: { ...base.current!, lockedOut: ["a"] } });
   expect(soundEvents(buzzed, wrong)).toEqual([{ kind: "wrong" }]);
   // The host showing the answer isn't a "right", even while someone's buzz waits to be judged.
   expect(soundEvents(base, next({ current: { ...base.current!, revealed: true, buzzOpen: false } }))).toEqual([]);

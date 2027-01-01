@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ClientMsg, RoomState } from "../../shared/protocol";
+import { AnswerTime } from "./AnswerTime";
 
 /**
  * One Settings button in the host's top bar, opening a small panel with the
@@ -44,6 +45,10 @@ export function HostSettings({ state, send, onReset, resetArmed }: {
             </label>
           )}
           {state.sound.on && <button className="hb small" onClick={() => send({ t: "soundTest" })}>Play test sound on the TV</button>}
+          <label className="srow">
+            <span>Time to answer</span>
+            <AnswerTime small value={state.answerSecs} onChange={(secs) => send({ t: "answerTime", secs })} />
+          </label>
           <label className="srow">
             <span>Questions on phones</span>
             <button className="hb small" aria-pressed={state.phoneQuestions} onClick={() => send({ t: "phoneQuestions", on: !state.phoneQuestions })}>{state.phoneQuestions ? "Shown" : "TV only"}</button>

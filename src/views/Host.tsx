@@ -16,6 +16,8 @@ import { SoundCheck } from "../components/SoundCheck";
 import { HostSettings } from "../components/HostSettings";
 import { HostPlayer } from "../components/HostPlayer";
 import { useHostKeys } from "../useHostKeys";
+import { TurnClock } from "../components/TurnClock";
+import { AnswerTime } from "../components/AnswerTime";
 
 export function Host({ code }: { code: string }) {
   const token = useMemo(() => store.get(hostKey(code)), [code]);
@@ -76,7 +78,7 @@ export function Host({ code }: { code: string }) {
 
   const undoBar = state.lastJudge && (
     <div className="undobar">
-      <span><b>{name(state.lastJudge.playerId)}</b> marked {state.lastJudge.correct ? `Right (+${state.lastJudge.points})` : `Wrong (−${state.lastJudge.points}, ${sipText(state.lastJudge.sips)})`}</span>
+      <span><b>{name(state.lastJudge.playerId)}</b> {state.lastJudge.correct ? `marked Right (+${state.lastJudge.points})` : `${state.lastJudge.timedOut ? "ran out of time" : "marked Wrong"} (−${state.lastJudge.points}, ${sipText(state.lastJudge.sips)})`}</span>
       <button className="hb small" onClick={() => { setAutoLeft(null); send({ t: "undo" }); }}>Undo</button>
     </div>
   );
@@ -140,7 +142,13 @@ export function Host({ code }: { code: string }) {
                 </>
               ) : cur.buzzer ? (
                 <>
-                  <p className="who"><b>{name(cur.buzzer)}</b> buzzed first</p>
+                  <p className="who"><b>{name(cur.buzzer)}</b> is answering</p>
+                  {state.turn && (
+                    <div className="row turnrow">
+                      <TurnClock turn={state.turn} />
+                      <button className="hb small" onClick={() => send({ t: "moreTime", secs: 5 })}>+5 seconds</button>
+                    </div>
+                  )}
                   <div className="row">
                     <button className="big ok" onClick={() => send({ t: "judge", correct: true })}>Right (+{pts}) <kbd>R</kbd></button>
                     <button className="big bad" onClick={() => send({ t: "judge", correct: false })}>Wrong (−{pts}, takes {sipText(key.sips)}) <kbd>W</kbd></button>
@@ -153,6 +161,7 @@ export function Host({ code }: { code: string }) {
               ) : (
                 <p className="who">Everyone has had a turn.</p>
               )}
+              {cur.queue.length > 0 && !cur.revealed && <p className="note">Next in line: {cur.queue.map(name).join(", ")}</p>}
               {cur.lockedOut.length > 0 && <p className="note">Already tried: {cur.lockedOut.map(name).join(", ")}</p>}
             </div>
             <div className="row wrap">
@@ -179,6 +188,10 @@ export function Host({ code }: { code: string }) {
           <>
             <SoundCheck sound={state.sound} onTest={() => send({ t: "soundTest" })} onSoundOn={() => send({ t: "sound", on: true })} />
             <StartPanel players={state.players.length} onStart={(minutes) => send({ t: "start", minutes })} />
+            <section className="answertime">
+              <label className="srow"><span>Time to answer after buzzing</span><AnswerTime value={state.answerSecs} onChange={(secs) => send({ t: "answerTime", secs })} /></label>
+              <p className="note">Run out of time and it counts as a wrong answer: you lose the tile's points and take its sips. Anyone else who buzzed waits in line and gets their own full time next.</p>
+            </section>
             <BoardPicker level={state.level} set={state.set} historyVersion={historyVersion} nextFor={nextUnplayed} onChange={(level, set) => send({ t: "level", level, set })} />
             <p className="note">You can pick the level and set now. The board opens once the game starts.</p>
           </>

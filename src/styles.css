@@ -213,6 +213,16 @@ kbd{font:600 12px/1 ui-monospace,monospace;background:rgba(0,0,0,.25);border-rad
 @keyframes qout{to{opacity:0;transform:scale(.92)}}
 @keyframes fadeup{from{opacity:0;transform:translateY(16px)}}
 @keyframes reveal{from{opacity:0;transform:translateY(20px) scale(.9)}}
+.turnclock{display:flex;align-items:center;gap:10px;min-width:180px}
+.turnclock .bar{flex:1;height:10px;background:rgba(0,0,0,.3);border-radius:999px;overflow:hidden}
+.turnclock .bar span{display:block;height:100%;background:var(--yel);transition:width .25s linear}
+.turnclock b{font-family:Bungee,sans-serif;min-width:3ch;text-align:right}
+.turnclock.low .bar span{background:var(--red)}.turnclock.low b{color:var(--red)}
+.turnclock.big .bar{height:clamp(14px,1.6vw,26px)}.turnclock.big b{font-size:clamp(28px,4vw,64px)}
+.turnrow{align-items:center;gap:12px}
+.buzzwrap-tv{margin:0 0 auto;display:flex;flex-direction:column;gap:14px}.buzzwrap-tv .buzzed{margin:0}
+.answertime{background:var(--bg2);border-radius:16px;padding:clamp(14px,2vw,26px);display:flex;flex-direction:column;gap:8px}
+.answertime .note{margin:0}
 @keyframes pop{from{transform:scale(.6);opacity:0}}
 @media(max-width:800px){.tvmain,.lobby{grid-template-columns:1fr}.cat small,.tile .sip{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

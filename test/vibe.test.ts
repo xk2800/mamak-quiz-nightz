@@ -10,8 +10,8 @@ const base: RoomState = {
     { id: "a", name: "Aina", score: 0, sips: 0, connected: true, manual: false },
     { id: "b", name: "Ben", score: 0, sips: 0, connected: true, manual: false },
   ],
-  used: {}, current: { k: "0-0", revealed: false, buzzOpen: true, buzzer: null, lockedOut: [], rightBy: null },
-  hostConnected: true, penalty: null, lastJudge: null, undone: 0, phoneQuestions: true, sound: { on: true, volume: 0.7, tvs: 0, tvReady: 0, test: 0 },
+  used: {}, current: { k: "0-0", revealed: false, buzzOpen: true, buzzer: null, lockedOut: [], rightBy: null, queue: [] },
+  hostConnected: true, penalty: null, lastJudge: null, undone: 0, answerSecs: 10, turn: null, phoneQuestions: true, sound: { on: true, volume: 0.7, tvs: 0, tvReady: 0, test: 0 },
 };
 const next = (patch: Partial<RoomState>): RoomState => ({ ...base, ...patch });
 const buzzedBy = (id: string) => next({ current: { ...base.current!, buzzOpen: false, buzzer: id } });
@@ -27,7 +27,7 @@ test("right and wrong answers vibrate only the player who answered", () => {
   expect(vibesFor(buzzedBy("a"), next({ current: { ...buzzedBy("a").current!, revealed: true } }), "a")).toEqual([]);
   expect(vibesFor(buzzedBy("a"), right, "a")).toEqual(["right"]);
   expect(vibesFor(buzzedBy("a"), right, "b")).toEqual([]);
-  const wrong = next({ penalty: { id: 3, playerId: "a", sips: 2 } });
+  const wrong = next({ penalty: { id: 3, playerId: "a", sips: 2, timedOut: false } });
   expect(vibesFor(buzzedBy("a"), wrong, "a")).toEqual(["wrong"]);
   expect(vibesFor(buzzedBy("a"), wrong, "b")).toEqual([]);
 });

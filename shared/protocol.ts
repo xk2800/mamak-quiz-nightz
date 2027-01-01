@@ -43,6 +43,8 @@ export interface RoomState {
     lockedOut: string[];
     /** the player the host marked right, if any (a plain reveal leaves this null) */
     rightBy: string | null;
+    /** players who buzzed while someone else was answering, in the order they buzzed */
+    queue: string[];
   };
   hostConnected: boolean;
   /**
@@ -56,12 +58,16 @@ export interface RoomState {
    * undone goes up by one each time the host presses Undo, so screens can skip
    * buzz sounds and vibrations that only come from putting things back.
    */
-  lastJudge: null | { playerId: string; correct: boolean; points: number; sips: number };
+  lastJudge: null | { playerId: string; correct: boolean; points: number; sips: number; timedOut: boolean };
   undone: number;
   /** Whether players' phones show the open question, or only its category and points. Set by the host. */
   phoneQuestions: boolean;
   /** The latest wrong answer, so the TV and that player's phone can say "take your sips". */
-  penalty: null | { id: number; playerId: string; sips: number };
+  penalty: null | { id: number; playerId: string; sips: number; timedOut: boolean };
+  /** Seconds a player gets to answer after their buzz, set by the host. 0 means no limit. */
+  answerSecs: number;
+  /** The answering player's time, or null when nobody is on the clock. */
+  turn: null | { playerId: string; msLeft: number; totalMs: number; paused: boolean };
 }
 
 export type ClientMsg =
@@ -88,6 +94,8 @@ export type ClientMsg =
   | { t: "sound"; on?: boolean; volume?: number }
   | { t: "phoneQuestions"; on: boolean }
   | { t: "undo" }
+  | { t: "answerTime"; secs: number }
+  | { t: "moreTime"; secs: number }
   | { t: "soundTest" }
   // tv only: whether this screen's browser is allowed to play sound
   | { t: "tvAudio"; ready: boolean }
@@ -104,5 +112,9 @@ export const NAME_MAX = 20;
 /** Game length the host can choose, in minutes. */
 export const GAME_MINUTES_MAX = 180;
 export const GAME_MINUTES_DEFAULT = 30;
+/** Answer time choices for the host, in seconds. 0 means no limit. */
+export const ANSWER_SECS_CHOICES = [0, 5, 10, 15, 20, 30] as const;
+export const ANSWER_SECS_DEFAULT = 10;
+export const ANSWER_SECS_MAX = 60;
 /** The 3-2-1 before the game clock starts, in seconds. */
 export const INTRO_SECONDS = 3;

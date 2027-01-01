@@ -63,7 +63,7 @@ async function setup(names: string[], level?: "easy" | "medium" | "hard", set?: 
   return { host, code, token, players };
 }
 
-test("first buzz wins and everyone else is locked out", async () => {
+test("first buzz wins, and later buzzes join the line in the order they came", async () => {
   const { host, players } = await setup(["Aina", "Ben", "Chong"]);
   host.send({ t: "open", k: "0-2" });
   await host.until((s) => s.current?.k === "0-2");
@@ -77,6 +77,11 @@ test("first buzz wins and everyone else is locked out", async () => {
   await new Promise((r) => setTimeout(r, 50));
   expect(host.state!.current!.buzzer).toBe(players[1].id);
   expect(s.current!.buzzOpen).toBe(false);
+  expect(host.state!.current!.queue).toEqual([players[0].id, players[2].id]);
+  players[1].c.send({ t: "buzz" }); // buzzing again while answering does nothing
+  players[0].c.send({ t: "buzz" }); // nor does buzzing again while in line
+  await new Promise((r) => setTimeout(r, 50));
+  expect(host.state!.current!.queue).toEqual([players[0].id, players[2].id]);
   [host, ...players.map((p) => p.c)].forEach((c) => c.close());
 });
 
@@ -249,7 +254,7 @@ test("the host can undo a Wrong: points, sips and the buzz go back", async () =>
   await host.until((s) => s.current?.buzzer === a.id);
   host.send({ t: "judge", correct: false });
   let s = await host.until((s) => !!s.lastJudge);
-  expect(s.lastJudge).toEqual({ playerId: a.id, correct: false, points: 800, sips: 3 });
+  expect(s.lastJudge).toEqual({ playerId: a.id, correct: false, points: 800, sips: 3, timedOut: false });
   b.c.send({ t: "undo" }); // players can't undo
   await new Promise((r) => setTimeout(r, 60));
   expect(host.state!.lastJudge).not.toBeNull();
@@ -505,5 +510,140 @@ describe("game clock", () => {
     expect(s.players[0].score).toBe(0);
     expect(s.clock).toBeNull();
     [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+  });
+});
+
+// A server where a "second" of answer time takes 20 ms.
+describe("answer timer", () => {
+  let fast: ReturnType<typeof createServer>;
+  let at = "";
+  beforeAll(() => {
+    fast = createServer({ port: 0, distDir: "/nonexistent", timing: { introMs: 0, minuteMs: 60_000, secondMs: 20 } });
+    at = `ws://localhost:${fast.server.port}/ws`;
+  });
+  afterAll(() => fast.stop());
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  test("the host sets the answer time, and only the host can", async () => {
+    const { host, players } = await setup(["Aina"], undefined, undefined, { at });
+    expect(host.state!.answerSecs).toBe(10);
+    players[0].c.send({ t: "answerTime", secs: 30 });
+    await wait(60);
+    expect(host.state!.answerSecs).toBe(10);
+    host.send({ t: "answerTime", secs: 15 });
+    await players[0].c.until((s) => s.answerSecs === 15);
+    host.send({ t: "answerTime", secs: 999 });
+    await host.until((s) => s.answerSecs === 60);
+    [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+  });
+
+  test("running out of time counts as wrong, and the next in line gets a fresh clock", async () => {
+    const { host, players } = await setup(["Aina", "Ben"], undefined, undefined, { at });
+    const [a, b] = players;
+    host.send({ t: "answerTime", secs: 10 }); // 200 ms here
+    host.send({ t: "open", k: "1-1" }); // 400 points, 2 sips
+    await a.c.until((s) => !!s.current?.buzzOpen);
+    a.c.send({ t: "buzz" });
+    await host.until((s) => s.current?.buzzer === a.id);
+    b.c.send({ t: "buzz" });
+    let s = await host.until((s) => s.current?.queue.includes(b.id) ?? false);
+    expect(s.turn).toMatchObject({ playerId: a.id, totalMs: 200 });
+    s = await host.until((s) => s.penalty?.playerId === a.id);
+    expect(s.penalty!.timedOut).toBe(true);
+    expect(s.players.find((p) => p.id === a.id)).toMatchObject({ score: -400, sips: 2 });
+    expect(s.current).toMatchObject({ buzzer: b.id, queue: [], lockedOut: [a.id] });
+    expect(s.turn).toMatchObject({ playerId: b.id, totalMs: 200 });
+    expect(s.lastJudge).toMatchObject({ playerId: a.id, timedOut: true });
+    // Ben answers wrong before his time is up: nobody is left, so buzzing stays closed
+    host.send({ t: "judge", correct: false });
+    s = await host.until((s) => s.current?.buzzer === null);
+    expect(s.current!.buzzOpen).toBe(false);
+    expect(s.turn).toBeNull();
+    [host, a.c, b.c].forEach((c) => c.close());
+  });
+
+  test("a wrong answer passes the turn to whoever buzzed next, in order", async () => {
+    const { host, players } = await setup(["Aina", "Ben", "Chen"], undefined, undefined, { at });
+    const [a, b, c] = players;
+    host.send({ t: "answerTime", secs: 0 }); // no limit, so only the order matters
+    host.send({ t: "open", k: "0-0" });
+    await a.c.until((s) => !!s.current?.buzzOpen);
+    c.c.send({ t: "buzz" });
+    await host.until((s) => s.current?.buzzer === c.id);
+    a.c.send({ t: "buzz" });
+    await host.until((s) => s.current?.queue.length === 1);
+    b.c.send({ t: "buzz" });
+    let s = await host.until((s) => s.current?.queue.length === 2);
+    expect(s.current!.queue).toEqual([a.id, b.id]);
+    expect(s.turn).toBeNull();
+    host.send({ t: "judge", correct: false });
+    s = await host.until((s) => s.current?.buzzer === a.id);
+    expect(s.current!.queue).toEqual([b.id]);
+    host.send({ t: "judge", correct: true });
+    s = await host.until((s) => !!s.current?.rightBy);
+    expect(s.current!.queue).toEqual([]);
+    [host, ...players.map((p) => p.c)].forEach((x) => x.close());
+  });
+
+  test("pausing freezes the answer clock, and the host can add seconds", async () => {
+    const { host, players } = await setup(["Aina"], undefined, undefined, { at });
+    const [a] = players;
+    host.send({ t: "answerTime", secs: 5 }); // 100 ms here
+    host.send({ t: "open", k: "0-1" });
+    await a.c.until((s) => !!s.current?.buzzOpen);
+    a.c.send({ t: "buzz" });
+    await host.until((s) => s.current?.buzzer === a.id);
+    host.send({ t: "pause" });
+    await host.until((s) => !!s.turn?.paused);
+    await wait(250);
+    expect(host.state!.current!.buzzer).toBe(a.id); // still their turn
+    host.send({ t: "moreTime", secs: 10 }); // +200 ms
+    let s = await host.until((s) => (s.turn?.totalMs ?? 0) === 300);
+    expect(s.turn!.msLeft).toBeGreaterThan(200);
+    host.send({ t: "resume" });
+    s = await host.until((s) => s.penalty?.playerId === a.id);
+    expect(s.penalty!.timedOut).toBe(true);
+    [host, a.c].forEach((c) => c.close());
+  });
+
+  test("undoing a time-out gives the player their turn back with a fresh clock", async () => {
+    const { host, players } = await setup(["Aina", "Ben"], undefined, undefined, { at });
+    const [a, b] = players;
+    host.send({ t: "answerTime", secs: 5 }); // 100 ms here
+    host.send({ t: "open", k: "0-2" });
+    await a.c.until((s) => !!s.current?.buzzOpen);
+    a.c.send({ t: "buzz" });
+    await host.until((s) => s.current?.buzzer === a.id);
+    b.c.send({ t: "buzz" });
+    await host.until((s) => s.current?.queue.length === 1);
+    host.send({ t: "pause" }); // keep Ben's turn from running out too
+    await host.until((s) => !!s.clock?.paused);
+    host.send({ t: "resume" });
+    let s = await host.until((s) => s.penalty?.playerId === a.id);
+    host.send({ t: "pause" });
+    await host.until((s) => !!s.clock?.paused);
+    host.send({ t: "undo" });
+    s = await host.until((s) => s.undone === 1);
+    expect(s.current).toMatchObject({ buzzer: a.id, queue: [b.id], lockedOut: [] });
+    expect(s.turn).toMatchObject({ playerId: a.id, msLeft: 100, paused: true });
+    expect(s.players.find((p) => p.id === a.id)).toMatchObject({ score: 0, sips: 0 });
+    [host, a.c, b.c].forEach((c) => c.close());
+  });
+
+  test("showing the answer or going back to the board stops the clock", async () => {
+    const { host, players } = await setup(["Aina"], undefined, undefined, { at });
+    const [a] = players;
+    host.send({ t: "answerTime", secs: 5 });
+    host.send({ t: "open", k: "0-3" });
+    await a.c.until((s) => !!s.current?.buzzOpen);
+    a.c.send({ t: "buzz" });
+    await host.until((s) => !!s.turn);
+    host.send({ t: "reveal" });
+    const s = await host.until((s) => !!s.current?.revealed);
+    expect(s.turn).toBeNull();
+    await wait(200);
+    expect(host.state!.penalty).toBeNull(); // no late time-out
+    expect(host.state!.players[0].score).toBe(0);
+    [host, a.c].forEach((c) => c.close());
   });
 });

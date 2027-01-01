@@ -26,7 +26,7 @@ The host can switch the level or the question set between questions. That gives 
 
 **Keyboard keys for the host:** R right, W wrong, Space show the answer on the TV, A peek at the answer, Enter back to the board, U undo.
 
-**On the TV and phones:** players pop into the TV lobby as they join. During the game the TV scoreboard keeps itself in order, highest first, slides players into their new places and marks who's leading. Each phone shows the player's place and the gap, like "2nd, 200 behind Aina", and says why they can't buzz when they can't.
+**On the TV and phones:** players pop into the TV lobby as they join. During the game the TV scoreboard keeps itself in order, highest first, slides players into their new places and marks who's leading. The TV also animates between screens: the lobby, countdown, board and final scores slide in, the board's tiles flip in one after another (again whenever the host switches level or set), a question zooms in and slides away when it closes, the answer pops up when revealed, a used tile fades out, and the final scores reveal from last place up. It all switches off when the TV or browser asks for reduced motion. Each phone shows the player's place and the gap, like "2nd, 200 behind Aina", and says why they can't buzz when they can't.
 
 **Point pop-ups:** whenever someone's points go up or down, for a right or wrong answer or a score fix on the laptop, a short pop-up says so on the host laptop and the TV, like "Aina gets +400 points". Starting a new game doesn't show them.
 

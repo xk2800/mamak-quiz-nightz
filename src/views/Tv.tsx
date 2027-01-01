@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLinger } from "../useLinger";
 import { useFlip } from "../useFlip";
 import { ScoreToasts } from "../components/ScoreToasts";
 import QRCode from "qrcode";
@@ -106,6 +107,8 @@ export function Tv({ code }: { code: string }) {
   const sound = useTvSound(state, clock, send);
   const order = state ? ranked(state.players).map((p) => p.id).join(",") : "";
   const scoresRef = useFlip<HTMLDivElement>(order);
+  // The open question, kept for a moment after it closes so it can slide away.
+  const overlay = useLinger(state?.current ?? null);
 
   useEffect(() => {
     QRCode.toDataURL(joinUrl, { margin: 1, width: 360, color: { dark: "#2a160d", light: "#f4e3c3" } }).then(setQr).catch(() => setQr(""));
@@ -119,8 +122,9 @@ export function Tv({ code }: { code: string }) {
   if (!state) return <Message title="Loading the board…" />;
 
   const cur = state.current;
-  const key = cur ? tileOf(state.level, state.set, cur.k) : null;
-  const q = key?.q ?? null;
+  const oc = overlay.shown;
+  const okey = oc ? tileOf(state.level, state.set, oc.k) : null;
+  const oq = okey?.q ?? null;
   const name = (id: string | null) => state.players.find((p) => p.id === id)?.name ?? "";
   const top = winners(state.players);
   const leaders = new Set(top.length > 0 && top[0].score > 0 ? top.map((p) => p.id) : []);
@@ -141,7 +145,7 @@ export function Tv({ code }: { code: string }) {
         </div>
       </header>
       {state.phase === "lobby" ? (
-        <main className="lobby">
+        <main className="lobby enter" key="lobby">
           <section className="lobbyjoin">
             {qr && <img src={qr} alt={`QR code to join room ${code}`} />}
             <p>Scan to join, or go to</p>
@@ -169,12 +173,12 @@ export function Tv({ code }: { code: string }) {
           </section>
         </main>
       ) : state.phase === "countdown" ? (
-        <main className="lobby one"><Countdown seconds={secsLeft} /></main>
+        <main className="lobby one enter" key="countdown"><Countdown seconds={secsLeft} /></main>
       ) : state.phase === "over" ? (
-        <main className="lobby one"><FinalScores players={state.players} /></main>
+        <main className="lobby one enter" key="over"><FinalScores players={state.players} /></main>
       ) : (
-        <main className="tvmain live">
-          <Board level={state.level} set={state.set} used={state.used} />
+        <main className="tvmain live enter" key="playing">
+          <Board key={`${state.level}-${state.set}`} level={state.level} set={state.set} used={state.used} animate />
         </main>
       )}
       {state.phase !== "over" && <div className="tvscores" ref={scoresRef}>
@@ -198,28 +202,28 @@ export function Tv({ code }: { code: string }) {
             : "Test sound: sound isn't on here yet. Press any button or tap the screen, then test again."}
         </div>
       )}
-      {cur && q && key && (
-        <section className="tvq" role="dialog" aria-modal="true">
+      {oc && oq && okey && (
+        <section className={`tvq${overlay.leaving ? " leaving" : ""}`} role="dialog" aria-modal="true" key={oc.k}>
           <div className="qtop">
-            <span className="qcat">{key.cat.t}</span>
-            <span className="badge">{key.points} points</span>
-            <span className="badge s">{sipText(key.sips)} if wrong</span>
+            <span className="qcat">{okey.cat.t}</span>
+            <span className="badge">{okey.points} points</span>
+            <span className="badge s">{sipText(okey.sips)} if wrong</span>
             <Clock clock={clock} />
             {soundButton}
           </div>
-          {q[3] ? <img className="qpic" src={q[3]} alt="Picture clue: is it a real photo or AI-generated?" /> : null}
-          <p className={q[3] ? "qtext small" : "qtext"}>{q[0]}</p>
+          {oq[3] ? <img className="qpic" src={oq[3]} alt="Picture clue: is it a real photo or AI-generated?" /> : null}
+          <p className={oq[3] ? "qtext small" : "qtext"}>{oq[0]}</p>
           {penalty && (
             <p className="penalty" role="status">{name(penalty.playerId)}: take {sipText(penalty.sips)}!</p>
           )}
-          {cur.revealed ? (
-            <p className="ans">{q[1]}<small>{q[2]}</small></p>
-          ) : cur.buzzer ? (
-            <p className="buzzed" style={{ "--c": COLOURS[state.players.findIndex((p) => p.id === cur.buzzer) % COLOURS.length] } as React.CSSProperties}>{name(cur.buzzer)} buzzed!</p>
-          ) : cur.buzzOpen ? (
+          {oc.revealed ? (
+            <p className="ans">{oq[1]}<small>{oq[2]}</small></p>
+          ) : oc.buzzer ? (
+            <p className="buzzed" style={{ "--c": COLOURS[state.players.findIndex((p) => p.id === oc.buzzer) % COLOURS.length] } as React.CSSProperties}>{name(oc.buzzer)} buzzed!</p>
+          ) : oc.buzzOpen ? (
             <p className="waiting">Buzzers open…</p>
           ) : null}
-          {cur.lockedOut.length > 0 && !cur.revealed && <p className="note big">Already tried: {cur.lockedOut.map(name).join(", ")}</p>}
+          {oc.lockedOut.length > 0 && !oc.revealed && <p className="note big">Already tried: {oc.lockedOut.map(name).join(", ")}</p>}
         </section>
       )}
     </div>

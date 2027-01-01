@@ -40,7 +40,7 @@ export function Tv({ code }: { code: string }) {
   if (!state) return <Message title="Loading the board…" />;
 
   const cur = state.current;
-  const key = cur ? tileOf(state.level, cur.k) : null;
+  const key = cur ? tileOf(state.level, state.set, cur.k) : null;
   const q = key?.q ?? null;
   const name = (id: string | null) => state.players.find((p) => p.id === id)?.name ?? "";
 
@@ -48,7 +48,7 @@ export function Tv({ code }: { code: string }) {
     <div className="tv">
       <header className="top">
         <span className="logo">Mamak Quiz Night</span>
-        <span className="lvl">{LEVEL_NAMES[state.level]}</span>
+        <span className="lvl">{LEVEL_NAMES[state.level]} · Set {state.set}</span>
         <div className="topright">
           <ConnBadge status={status} />
           {!state.hostConnected && <span className="conn">Host is offline</span>}
@@ -56,7 +56,7 @@ export function Tv({ code }: { code: string }) {
         </div>
       </header>
       <main className="tvmain">
-        <Board level={state.level} used={state.used} />
+        <Board level={state.level} set={state.set} used={state.used} />
         <aside className="joinbox">
           {Object.keys(state.used).length === 0 && !cur && <HowTo compact />}
           {qr && <img src={qr} alt={`QR code to join room ${code}`} />}
@@ -83,7 +83,8 @@ export function Tv({ code }: { code: string }) {
             <span className="badge">{key.points} points</span>
             <span className="badge s">{sipText(key.sips)} if wrong</span>
           </div>
-          <p className="qtext">{q[0]}</p>
+          {q[3] ? <img className="qpic" src={q[3]} alt="Picture clue: is it a real photo or AI-generated?" /> : null}
+          <p className={q[3] ? "qtext small" : "qtext"}>{q[0]}</p>
           {penalty && (
             <p className="penalty" role="status">{name(penalty.playerId)}: take {sipText(penalty.sips)}!</p>
           )}

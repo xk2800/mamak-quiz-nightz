@@ -48,7 +48,7 @@ export function Play({ code }: { code: string }) {
   }
 
   const cur = state.current;
-  const key = cur ? tileOf(state.level, cur.k) : null;
+  const key = cur ? tileOf(state.level, state.set, cur.k) : null;
   const locked = !!cur?.lockedOut.includes(me);
   const canBuzz = !!cur && cur.buzzOpen && !cur.buzzer && !locked && !cur.revealed;
   const buzzerName = state.players.find((p) => p.id === cur?.buzzer)?.name;
@@ -69,7 +69,7 @@ export function Play({ code }: { code: string }) {
   return (
     <main className={`play${cur?.buzzer === me ? " won" : ""}`}>
       <header className="playtop">
-        <span><b>{self.name}</b> · room {code} · {LEVEL_NAMES[state.level]}</span>
+        <span><b>{self.name}</b> · room {code} · {LEVEL_NAMES[state.level]} set {state.set}</span>
         <ConnBadge status={status} />
       </header>
       <div className="mystats">
@@ -77,7 +77,7 @@ export function Play({ code }: { code: string }) {
         <div><span className="sc">{self.sips}</span><small>{self.sips === 1 ? "sip" : "sips"} taken</small></div>
       </div>
       {cur && key && (
-        <p className="pq"><b>{key.cat.t} · {key.points}</b>{key.q[0]}</p>
+        <p className="pq"><b>{key.cat.t} · {key.points}</b>{key.q[3] ? <img className="ppic" src={key.q[3]} alt="Picture clue" /> : null}{key.q[0]}</p>
       )}
       {penalty?.playerId === me && (
         <div className="penalty mine" role="alert">Wrong answer! Take {sipText(penalty.sips)} of your drink.</div>

@@ -2,7 +2,7 @@
 // The server is the only source of truth: clients send intents, the room
 // applies them and the caller broadcasts the new state.
 
-import { isLevel, parseKey, tileOf, type Level } from "../shared/questions";
+import { isLevel, isSet, parseKey, tileOf, type Level } from "../shared/questions";
 import { MAX_PLAYERS, NAME_MAX, type RoomState } from "../shared/protocol";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // no I or O
@@ -29,10 +29,12 @@ export class Room {
   private penaltyCount = 0;
   lastActive = Date.now();
   level: Level;
+  set: number;
 
-  constructor(code: string, level: Level = "medium") {
+  constructor(code: string, level: Level = "medium", set = 1) {
     this.code = code;
     this.level = level;
+    this.set = isSet(level, set) ? set : 1;
   }
 
   touch() {
@@ -47,6 +49,7 @@ export class Room {
     return {
       code: this.code,
       level: this.level,
+      set: this.set,
       players: this.players.map((p) => ({
         id: p.id,
         name: p.name,
@@ -109,15 +112,19 @@ export class Room {
   }
 
   tile() {
-    return this.current ? tileOf(this.level, this.current.k) : null;
+    return this.current ? tileOf(this.level, this.set, this.current.k) : null;
   }
 
-  /** Switch difficulty. The board starts fresh; scores and sips stay. */
-  setLevel(level: unknown): boolean {
-    if (!isLevel(level) || level === this.level) return false;
+  /** Switch difficulty and/or question set. The board starts fresh; scores and sips stay. */
+  setBoard(level: unknown, set: unknown = 1): boolean {
+    if (!isLevel(level)) return false;
+    const n = isSet(level, set) ? set : 1;
+    if (level === this.level && n === this.set) return false;
     this.level = level;
+    this.set = n;
     this.used = {};
     this.current = null;
+    this.penalty = null;
     return true;
   }
 
@@ -193,12 +200,12 @@ function uniqueName(name: string, players: Player[]) {
 export class Rooms {
   private map = new Map<string, Room>();
 
-  create(level: Level = "medium"): Room {
+  create(level: Level = "medium", set = 1): Room {
     let code = "";
     do {
       code = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join("");
     } while (this.map.has(code));
-    const room = new Room(code, level);
+    const room = new Room(code, level, set);
     this.map.set(code, room);
     return room;
   }

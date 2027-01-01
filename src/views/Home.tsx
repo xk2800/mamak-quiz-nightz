@@ -6,7 +6,9 @@ import { useArrowFocus } from "../useArrowFocus";
 import { TvJoin } from "./TvJoin";
 import { HowTo } from "../components/HowTo";
 import type { ServerMsg } from "../../shared/protocol";
-import { LEVELS, LEVEL_NAMES, type Level } from "../../shared/questions";
+import type { Level } from "../../shared/questions";
+import { BoardPicker } from "../components/BoardPicker";
+import { nextUnplayed } from "../played";
 
 export function Home() {
   useArrowFocus();
@@ -14,12 +16,13 @@ export function Home() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [level, setLevel] = useState<Level>("medium");
+  const [set, setSet] = useState(() => nextUnplayed("medium"));
 
   const host = () => {
     setBusy(true);
     setErr("");
     const ws = new WebSocket(wsUrl());
-    ws.onopen = () => ws.send(JSON.stringify({ t: "create", level }));
+    ws.onopen = () => ws.send(JSON.stringify({ t: "create", level, set }));
     ws.onmessage = (e) => {
       const msg: ServerMsg = JSON.parse(e.data);
       if (msg.t === "created") {
@@ -41,16 +44,13 @@ export function Home() {
   return (
     <main className="home">
       <h1>Mamak Quiz Night</h1>
-      <p className="lede">Six cheeky Malaysian categories, phone buzzers and a board on the TV. Get it wrong and you take a sip of your drink.</p>
+      <p className="lede">Eight cheeky Malaysian categories, phone buzzers and a board on the TV. Get it wrong and you take a sip of your drink.</p>
       <div className="homegrid">
         <section className="card">
           <h2>Hosting?</h2>
           <p>Run the game from your laptop, then open the TV board on the big screen.</p>
-          <div className="levels" role="group" aria-label="Difficulty">
-            {LEVELS.map((l) => (
-              <button key={l} type="button" className={l === level ? "on" : ""} aria-pressed={l === level} onClick={() => setLevel(l)}>{LEVEL_NAMES[l]}</button>
-            ))}
-          </div>
+          <BoardPicker level={level} set={set} nextFor={nextUnplayed} onChange={(l, n) => { setLevel(l); setSet(n); }} />
+          <p className="note">Each level has 5 question sets. We start you on one you haven't played yet.</p>
           <button className="big pri" onClick={host} disabled={busy}>{busy ? "Making a room…" : "Host a game"}</button>
         </section>
         <section className="card">

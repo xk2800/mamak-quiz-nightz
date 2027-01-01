@@ -12,6 +12,8 @@ ENV NODE_ENV=production PORT=3000
 COPY --from=build /app/dist ./dist
 COPY server ./server
 COPY shared ./shared
+# The server reads the picture manifest; the pictures themselves are served from dist.
+COPY public/ai-or-not/manifest.json ./public/ai-or-not/manifest.json
 COPY package.json ./
 USER bun
 EXPOSE 3000

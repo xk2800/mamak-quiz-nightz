@@ -44,9 +44,9 @@ class Client {
   close() { this.ws.close(); }
 }
 
-async function setup(names: string[], level?: "easy" | "medium" | "hard") {
+async function setup(names: string[], level?: "easy" | "medium" | "hard", set?: number) {
   const host = await Client.open();
-  host.send({ t: "create", level });
+  host.send({ t: "create", level, set });
   const { code, token } = await host.next("created");
   const players = [];
   for (const name of names) {
@@ -192,5 +192,33 @@ test("the host picks a level, and switching level gives a fresh board but keeps 
 test("a room made without a level starts on Medium", async () => {
   const { host } = await setup([]);
   expect((await host.until(() => true)).level).toBe("medium");
+  host.close();
+});
+
+test("the host picks a question set, and switching set gives a fresh board but keeps scores", async () => {
+  const { host, players } = await setup(["Aina"], "easy", 3);
+  let s = await host.until((s) => s.level === "easy");
+  expect(s.set).toBe(3);
+
+  host.send({ t: "open", k: "0-0" });
+  await host.until((s) => !!s.current);
+  host.send({ t: "close", used: true });
+  host.send({ t: "score", playerId: players[0].id, delta: 200 });
+  await host.until((s) => !!s.used["0-0"] && s.players[0].score === 200);
+
+  host.send({ t: "level", level: "easy", set: 99 }); // out of range falls back to set 1
+  s = await host.until((s) => s.set === 1);
+  expect(s.used).toEqual({});
+  expect(s.players[0].score).toBe(200);
+
+  host.send({ t: "level", level: "hard", set: 5 });
+  s = await host.until((s) => s.level === "hard" && s.set === 5);
+  expect(s.players[0].score).toBe(200);
+  [host, players[0].c].forEach((c) => c.close());
+});
+
+test("a room made without a set starts on set 1", async () => {
+  const { host } = await setup([]);
+  expect((await host.until(() => true)).set).toBe(1);
   host.close();
 });

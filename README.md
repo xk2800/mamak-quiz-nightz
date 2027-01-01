@@ -2,11 +2,11 @@
 
 A Malaysian party quiz game with live rooms. The host runs the game from a laptop, the board goes on the TV, and everyone buzzes in from their own phone.
 
-Six cheeky categories, three difficulty levels with 30 questions each (200 to 1000 points), and a sip count on every tile if you're playing it as a drinking game.
+Eight cheeky categories, three difficulty levels, five question sets per level (600 questions, 40 per board, 200 to 1000 points), and a sip count on every tile if you're playing it as a drinking game.
 
 ## How to play
 
-1. **Host:** open the site on your laptop, pick **Easy**, **Medium** or **Hard**, and press **Host a game**. You get a 4-letter room code.
+1. **Host:** open the site on your laptop, pick **Easy**, **Medium** or **Hard** and a question set, and press **Host a game**. You get a 4-letter room code. The game starts you on a set your browser hasn't hosted yet.
 2. **TV:** get the TV board on the big screen (see below). It shows the board, the open question, the scores and a QR code.
 3. **Players:** scan the QR code or go to the site and type the room code, then enter a name. Up to 12 players.
 4. **Play:** the host picks a tile. Buzzers open on every phone, and the first buzz wins. The host sees the answer privately and marks it right or wrong.
@@ -16,7 +16,7 @@ Six cheeky categories, three difficulty levels with 30 questions each (200 to 10
 
 **What are sips?** It's the drinking-game twist. Every tile shows how many sips it costs if you get it wrong: 200 = 1 sip, 400 and 600 = 2 sips, 800 and 1000 = 3 sips. Answer wrong and the TV and your phone tell you to take that many sips of your drink. Any drink works, teh tarik included. Phones show each player's points and the sips they've taken, and a **How to play** box on the home page, the TV lobby and phones explains it.
 
-The host can switch the level between questions. That gives a fresh board and keeps everyone's scores and sips. The level shows on the TV and on phones.
+The host can switch the level or the question set between questions. That gives a fresh board and keeps everyone's scores and sips. Sets you've already hosted are ticked, and after all five the cycle starts again. The level and set show on the TV and on phones.
 
 The host can also add players who don't have a phone, give points to anyone, fix scores and sips, reset the buzzers, remove a player and reset the game. If anyone refreshes or loses signal, they rejoin the same seat automatically.
 
@@ -39,8 +39,10 @@ Avoid mirroring your whole screen, including iPhone or iPad Screen Mirroring: th
 - **Ringgit Rollercoaster:** what things cost in 2000 vs now
 - **Git Push --Force:** tech and coding trivia
 - **Kena Bagi Chop:** government office and adulting questions
+- **Malaysia Boleh!:** general knowledge about Malaysia: history, festivals, culture and famous Malaysians
+- **AI or Not?:** a short message, review or notice; players say whether a real Malaysian wrote it or an AI did, and the answer names the giveaway. Every sample was written for the game, so the "real" ones imitate real Malaysian quirks rather than quoting anyone.
 
-Prices in Ringgit Rollercoaster are rough and were checked in late December 2026. The fake headlines in Scam or Legit? were made up for the game. Questions live in `shared/questions.ts`, with the same categories, point tiers and sips on every level. Medium is the original set.
+Prices in Ringgit Rollercoaster are rough and were checked in late December 2026. The fake headlines in Scam or Legit? were made up for the game. Each board lives in its own file under `shared/sets/` (for example `medium-3.ts`), with the same eight categories, point tiers and sips everywhere. To add a set, add a file and list it in `shared/questions.ts`. The tests check that every set is complete and that no question repeats.
 
 ## Local development
 
@@ -82,3 +84,28 @@ Rooms are kept in memory, so a redeploy ends any game in progress, and you shoul
 - Seat and host tokens are kept in the browser's localStorage, which is how a refresh gets the same seat back and how only the laptop that made a room can host it.
 
 The answers ship with the page, so a determined player could find them in dev tools. It's a party game.
+
+## Picture clues for AI or Not?
+
+The AI or Not? column starts with written clues. You can swap any board's column for pictures:
+
+1. Put the pictures in `public/ai-or-not/` (JPG, PNG or WebP).
+2. List each one in `public/ai-or-not/manifest.json`:
+
+```json
+[
+  {
+    "level": "easy",
+    "set": 1,
+    "tier": 1,
+    "file": "easy-1-1.jpg",
+    "kind": "real",
+    "tell": "Readable shop signs and messy wiring. Real life is untidy.",
+    "credit": "Photo: A. Person, CC BY-SA 4.0, via Wikimedia Commons."
+  }
+]
+```
+
+`tier` is 1 to 5 for the 200 to 1000 point tiles, and `kind` is `real` or `ai`. The `tell` and `credit` show on the answer reveal, so give the photographer and licence for real photos, and the model for AI ones. A board switches to pictures only once all five of its tiers are listed, so a half-filled board never mixes pictures with written clues. Put at least two of each kind on a board. `bun test` checks that every entry is valid and its file exists.
+
+Only use photos you took or ones whose licence allows reuse (for example CC BY, CC BY-SA or public domain), and credit them.

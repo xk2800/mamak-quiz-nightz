@@ -22,6 +22,8 @@ Eight cheeky categories, three difficulty levels, five question sets per level (
 
 The host can switch the level or the question set between questions. That gives a fresh board and keeps everyone's scores and sips. Sets you've already hosted are ticked, and after all five the cycle starts again. The level and set show on the TV and on phones.
 
+**Point pop-ups:** whenever someone's points go up or down, for a right or wrong answer or a score fix on the laptop, a short pop-up says so on the host laptop and the TV, like "Aina gets +400 points". Starting a new game doesn't show them.
+
 **Questions on phones:** by default, players' phones show the open question too, which helps in a big room. The host can press **Questions on phones** on the laptop to switch to **Questions on TV only**, so phones show just the category and points and everyone has to look at the TV. This only changes what the phone screen shows: the questions ship with the game's page, so it isn't a way to keep answers secret from someone who digs into the code.
 
 The host can also add players who don't have a phone, give points to anyone, fix scores and sips, reset the buzzers, remove a player and reset the game. If anyone refreshes or loses signal, they rejoin the same seat automatically.

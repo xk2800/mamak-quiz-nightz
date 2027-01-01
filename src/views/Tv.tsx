@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ScoreToasts } from "../components/ScoreToasts";
 import QRCode from "qrcode";
 import { Board, sipText } from "../components/Board";
 import { COLOURS, ConnBadge, Message, fullscreen } from "../components/common";
@@ -121,6 +122,7 @@ export function Tv({ code }: { code: string }) {
 
   return (
     <div className="tv">
+      <ScoreToasts state={state} big />
       <header className="top">
         <span className="logo">Mamak Quiz Night</span>
         <span className="lvl">{LEVEL_NAMES[state.level]} · Set {state.set}</span>

@@ -4,14 +4,25 @@ import { ConnBadge, Message } from "../components/common";
 import { playerKey, store } from "../storage";
 import { useRoom } from "../useRoom";
 import type { ClientMsg, RoomState, ServerMsg } from "../../shared/protocol";
-import { canVibrate, setVibrationOn, vibrate, vibrationOn } from "../vibrate";
+import { canTick, canVibrate, setVibrationOn, vibrate, vibrationOn } from "../vibrate";
 import { vibesFor } from "../vibeEvents";
 
 /** Vibration on/off, only on phones that can vibrate (not iPhones). */
-function VibeToggle() {
+function VibeToggle({ onChange }: { onChange?: (on: boolean) => void }) {
   const [on, setOn] = useState(vibrationOn);
-  if (!canVibrate()) return null;
-  return <button className="hb small" aria-pressed={on} onClick={() => { setVibrationOn(!on); setOn(!on); if (!on) vibrate("tap"); }}>{on ? "Vibration on" : "Vibration off"}</button>;
+  const vib = canVibrate(), tick = !vib && canTick();
+  if (!vib && !tick) return null;
+  const flip = () => { setVibrationOn(!on); setOn(!on); onChange?.(!on); if (!on) vibrate("tap"); };
+  // On iPhones only the Buzz tap can give a tick, so say so.
+  const name = vib ? "Vibration" : "Buzz tick";
+  return <button className="hb small" aria-pressed={on} onClick={flip}>{name} {on ? "on" : "off"}</button>;
+}
+
+/** An invisible native switch over the Buzz button, so an iPhone tap gives a haptic tick. */
+function TickSwitch({ onTap }: { onTap: () => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { ref.current?.setAttribute("switch", ""); }, []);
+  return <input ref={ref} type="checkbox" className="ticker" aria-hidden="true" tabIndex={-1} onChange={onTap} />;
 }
 import { LEVEL_NAMES, tileOf } from "../../shared/questions";
 import { HowTo } from "../components/HowTo";
@@ -40,6 +51,7 @@ export function Play({ code }: { code: string }) {
   const secsLeft = useCountdown(state?.countdown ?? null);
   const clock = useGameClock(state?.clock ?? null);
   const tappedAt = useRef(0);
+  const [tickOn, setTickOn] = useState(() => canTick() && vibrationOn());
   const prevState = useRef<RoomState | null>(null);
   const prevMs = useRef<number | null>(null);
   useEffect(() => {
@@ -103,7 +115,7 @@ export function Play({ code }: { code: string }) {
       <main className="play">
         <header className="playtop">
           <span><b>{self.name}</b> · room {code}</span>
-          <VibeToggle />
+          <VibeToggle onChange={(on) => setTickOn(on && canTick())} />
           <ConnBadge status={status} />
         </header>
         <section className="final mine">
@@ -125,7 +137,7 @@ export function Play({ code }: { code: string }) {
       <main className="play">
         <header className="playtop">
           <span><b>{self.name}</b> · room {code}</span>
-          <VibeToggle />
+          <VibeToggle onChange={(on) => setTickOn(on && canTick())} />
           <ConnBadge status={status} />
         </header>
         {state.phase === "countdown" ? (
@@ -145,7 +157,7 @@ export function Play({ code }: { code: string }) {
       <header className="playtop">
         <span><b>{self.name}</b> · room {code} · {LEVEL_NAMES[state.level]} set {state.set}</span>
         <Clock clock={clock} />
-        <VibeToggle />
+        <VibeToggle onChange={(on) => setTickOn(on && canTick())} />
         <ConnBadge status={status} />
       </header>
       <div className="mystats">
@@ -158,7 +170,10 @@ export function Play({ code }: { code: string }) {
       {penalty?.playerId === me && (
         <div className="penalty mine" role="alert">Wrong answer! Take {sipText(penalty.sips)} of your drink.</div>
       )}
-      <button className={`buzz${canBuzz ? " live" : ""}`} onClick={buzz} disabled={!canBuzz} aria-live="polite">{label}</button>
+      <div className="buzzwrap">
+        <button className={`buzz${canBuzz ? " live" : ""}`} onClick={buzz} disabled={!canBuzz} aria-live="polite">{label}</button>
+        {tickOn && canBuzz && <TickSwitch onTap={buzz} />}
+      </div>
       {key && <p className="note">Wrong answer on this one: lose {key.points} points and take {sipText(key.sips)} of your drink.</p>}
     </main>
   );

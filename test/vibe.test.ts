@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { PATTERNS, vibesFor } from "../src/vibeEvents";
+import { tickSupported } from "../src/vibrate";
 import type { RoomState } from "../shared/protocol";
 
 const base: RoomState = {
@@ -35,4 +36,11 @@ test("time's up vibrates everyone, and the patterns are all distinct", () => {
   expect(vibesFor(base, next({ phase: "over", current: null }), "b")).toEqual(["timeUp"]);
   const keys = Object.values(PATTERNS).map((p) => p.join(","));
   expect(new Set(keys).size).toBe(keys.length);
+});
+
+test("the iPhone buzz tick is used only where there's no vibration but there is a native switch", () => {
+  expect(tickSupported({ hasVibrate: false, hasSwitch: true, touch: true })).toBe(true); // iPhone Safari
+  expect(tickSupported({ hasVibrate: true, hasSwitch: false, touch: true })).toBe(false); // Android: real vibration instead
+  expect(tickSupported({ hasVibrate: false, hasSwitch: true, touch: false })).toBe(false); // Safari on a Mac
+  expect(tickSupported({ hasVibrate: false, hasSwitch: false, touch: true })).toBe(false); // older iPhones
 });

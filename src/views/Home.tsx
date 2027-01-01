@@ -4,6 +4,7 @@ import { hostKey, store } from "../storage";
 import { wsUrl } from "../useRoom";
 import { useArrowFocus } from "../useArrowFocus";
 import { TvJoin } from "./TvJoin";
+import { HowTo } from "../components/HowTo";
 import type { ServerMsg } from "../../shared/protocol";
 import { LEVELS, LEVEL_NAMES, type Level } from "../../shared/questions";
 
@@ -40,7 +41,7 @@ export function Home() {
   return (
     <main className="home">
       <h1>Mamak Quiz Night</h1>
-      <p className="lede">Six cheeky Malaysian categories, phone buzzers and a board on the TV. Sip responsibly, or make it teh tarik.</p>
+      <p className="lede">Six cheeky Malaysian categories, phone buzzers and a board on the TV. Get it wrong and you take a sip of your drink.</p>
       <div className="homegrid">
         <section className="card">
           <h2>Hosting?</h2>
@@ -67,6 +68,7 @@ export function Home() {
         </section>
       </div>
       {err && <p className="err">{err}</p>}
+      <HowTo />
     </main>
   );
 }

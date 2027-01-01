@@ -30,6 +30,8 @@ export interface RoomState {
     lockedOut: string[];
   };
   hostConnected: boolean;
+  /** The latest wrong answer, so the TV and that player's phone can say "take your sips". */
+  penalty: null | { id: number; playerId: string; sips: number };
 }
 
 export type ClientMsg =

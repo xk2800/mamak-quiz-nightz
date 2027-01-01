@@ -5,6 +5,8 @@ import { playerKey, store } from "../storage";
 import { useRoom } from "../useRoom";
 import type { ClientMsg, ServerMsg } from "../../shared/protocol";
 import { LEVEL_NAMES, tileOf } from "../../shared/questions";
+import { HowTo } from "../components/HowTo";
+import { usePenalty } from "../usePenalty";
 
 export function Play({ code }: { code: string }) {
   const [token, setToken] = useState(() => store.get(playerKey(code)));
@@ -21,6 +23,7 @@ export function Play({ code }: { code: string }) {
     }
   };
   const { state, status, error, send } = useRoom({ join, onMessage });
+  const penalty = usePenalty(state?.penalty ?? null);
 
   if (!join || (error && !state && !token)) {
     return (
@@ -71,13 +74,20 @@ export function Play({ code }: { code: string }) {
       </header>
       <div className="mystats">
         <div><span className="sc">{self.score}</span><small>points</small></div>
-        <div><span className="sc">{self.sips}</span><small>{self.sips === 1 ? "sip" : "sips"} to drink</small></div>
+        <div><span className="sc">{self.sips}</span><small>{self.sips === 1 ? "sip" : "sips"} taken</small></div>
       </div>
       {cur && key && (
         <p className="pq"><b>{key.cat.t} · {key.points}</b>{key.q[0]}</p>
       )}
+      {penalty?.playerId === me && (
+        <div className="penalty mine" role="alert">Wrong answer! Take {sipText(penalty.sips)} of your drink.</div>
+      )}
       <button className={`buzz${canBuzz ? " live" : ""}`} onClick={buzz} disabled={!canBuzz} aria-live="polite">{label}</button>
-      <p className="note">Wrong answers cost the tile's points and its sips ({key ? sipText(key.sips) : "1 to 3 sips"}).</p>
+      {key ? (
+        <p className="note">Wrong answer on this one: lose {key.points} points and take {sipText(key.sips)} of your drink.</p>
+      ) : (
+        <HowTo compact />
+      )}
     </main>
   );
 }

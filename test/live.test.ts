@@ -100,6 +100,7 @@ test("wrong answer costs points and sips, then another player can buzz and win",
   let s = await host.until((s) => !!s.current?.lockedOut.includes(a.id));
   expect(s.players.find((p) => p.id === a.id)).toMatchObject({ score: -800, sips: 3 });
   expect(s.current).toMatchObject({ buzzer: null, buzzOpen: true });
+  expect(s.penalty).toMatchObject({ playerId: a.id, sips: 3 });
 
   a.c.send({ t: "buzz" }); // locked out: ignored
   b.c.send({ t: "buzz" });
@@ -112,6 +113,7 @@ test("wrong answer costs points and sips, then another player can buzz and win",
   host.send({ t: "close", used: true });
   s = await host.until((s) => s.current === null);
   expect(s.used["4-3"]).toBe(true);
+  expect(s.penalty).toBeNull();
   [host, a.c, b.c].forEach((c) => c.close());
 });
 

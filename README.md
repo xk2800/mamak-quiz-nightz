@@ -14,7 +14,7 @@ Six cheeky categories, three difficulty levels with 30 questions each (200 to 10
    - **Wrong:** the player loses the tile's points, owes the tile's sips, and everyone else can buzz again.
 5. Press **Back to board** when you're done with a question. The tile greys out.
 
-Sips per tile: 200 = 1 sip, 400 and 600 = 2 sips, 800 and 1000 = 3 sips. Players see their own points and sips on their phone.
+**What are sips?** It's the drinking-game twist. Every tile shows how many sips it costs if you get it wrong: 200 = 1 sip, 400 and 600 = 2 sips, 800 and 1000 = 3 sips. Answer wrong and the TV and your phone tell you to take that many sips of your drink. Any drink works, teh tarik included. Phones show each player's points and the sips they've taken, and a **How to play** box on the home page, the TV lobby and phones explains it.
 
 The host can switch the level between questions. That gives a fresh board and keeps everyone's scores and sips. The level shows on the TV and on phones.
 

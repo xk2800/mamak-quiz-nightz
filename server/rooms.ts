@@ -25,6 +25,8 @@ export class Room {
   used: Record<string, true> = {};
   current: RoomState["current"] = null;
   hostSockets = 0;
+  penalty: RoomState["penalty"] = null;
+  private penaltyCount = 0;
   lastActive = Date.now();
   level: Level;
 
@@ -56,6 +58,7 @@ export class Room {
       used: this.used,
       current: this.current && { ...this.current, lockedOut: [...this.current.lockedOut] },
       hostConnected: this.hostSockets > 0,
+      penalty: this.penalty,
     };
   }
 
@@ -91,6 +94,7 @@ export class Room {
   open(k: unknown): boolean {
     if (!parseKey(k)) return false;
     this.current = { k: k as string, revealed: false, buzzOpen: true, buzzer: null, lockedOut: [] };
+    this.penalty = null;
     return true;
   }
 
@@ -130,6 +134,7 @@ export class Room {
     } else {
       p.score -= t.points;
       p.sips += t.sips;
+      this.penalty = { id: ++this.penaltyCount, playerId: p.id, sips: t.sips };
       c.lockedOut.push(p.id);
       c.buzzer = null;
       c.buzzOpen = this.players.some((x) => !c.lockedOut.includes(x.id));
@@ -152,6 +157,7 @@ export class Room {
 
   close(markUsed: boolean) {
     if (!this.current) return false;
+    this.penalty = null;
     if (markUsed) this.used[this.current.k] = true;
     else delete this.used[this.current.k];
     this.current = null;
@@ -169,6 +175,7 @@ export class Room {
     for (const p of this.players) { p.score = 0; p.sips = 0; }
     this.used = {};
     this.current = null;
+    this.penalty = null;
   }
 }
 

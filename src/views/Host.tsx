@@ -45,7 +45,7 @@ export function Host({ code }: { code: string }) {
             <div className="qtop">
               <span className="qcat">{key.cat.t}</span>
               <span className="badge">{pts} points</span>
-              <span className="badge s">{sipText(key.sips)}</span>
+              <span className="badge s">{sipText(key.sips)} if wrong</span>
             </div>
             <p className="hq">{q[0]}</p>
             <p className="peek">Answer, only on your screen: <b>{q[1]}</b> <span>{q[2]}</span></p>
@@ -55,7 +55,7 @@ export function Host({ code }: { code: string }) {
                   <p className="who"><b>{name(cur.buzzer)}</b> buzzed first</p>
                   <div className="row">
                     <button className="big ok" onClick={() => send({ t: "judge", correct: true })}>Right (+{pts})</button>
-                    <button className="big bad" onClick={() => send({ t: "judge", correct: false })}>Wrong (−{pts}, {sipText(key.sips)})</button>
+                    <button className="big bad" onClick={() => send({ t: "judge", correct: false })}>Wrong (−{pts}, takes {sipText(key.sips)})</button>
                   </div>
                 </>
               ) : cur.revealed ? (
@@ -102,7 +102,7 @@ export function Host({ code }: { code: string }) {
                   {p.name}
                 </div>
                 <div className="sc">{p.score}</div>
-                <div className="sips">{sipText(p.sips)} to drink</div>
+                <div className="sips">{sipText(p.sips)} taken</div>
                 <div className="row">
                   <button onClick={() => send({ t: "score", playerId: p.id, delta: -100 })}>−100</button>
                   <button onClick={() => send({ t: "score", playerId: p.id, delta: 100 })}>+100</button>

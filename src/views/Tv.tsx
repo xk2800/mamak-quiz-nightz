@@ -4,6 +4,8 @@ import { Board, sipText } from "../components/Board";
 import { COLOURS, ConnBadge, Message, fullscreen } from "../components/common";
 import { useRoom } from "../useRoom";
 import { LEVEL_NAMES, tileOf } from "../../shared/questions";
+import { HowTo } from "../components/HowTo";
+import { usePenalty } from "../usePenalty";
 
 /** Ask the browser to keep the TV screen on, and ask again when the tab comes back. */
 function useWakeLock() {
@@ -28,6 +30,7 @@ export function Tv({ code }: { code: string }) {
   const [qr, setQr] = useState("");
 
   useWakeLock();
+  const penalty = usePenalty(state?.penalty ?? null);
 
   useEffect(() => {
     QRCode.toDataURL(joinUrl, { margin: 1, width: 360, color: { dark: "#2a160d", light: "#f4e3c3" } }).then(setQr).catch(() => setQr(""));
@@ -55,6 +58,7 @@ export function Tv({ code }: { code: string }) {
       <main className="tvmain">
         <Board level={state.level} used={state.used} />
         <aside className="joinbox">
+          {Object.keys(state.used).length === 0 && !cur && <HowTo compact />}
           {qr && <img src={qr} alt={`QR code to join room ${code}`} />}
           <p>Join on your phone</p>
           <p className="bigcode">{code}</p>
@@ -66,7 +70,7 @@ export function Tv({ code }: { code: string }) {
           <div className={`pl${cur?.buzzer === p.id ? " buzzing" : ""}`} key={p.id} style={{ "--c": COLOURS[i % COLOURS.length] } as React.CSSProperties}>
             <div className="pname">{p.name}</div>
             <div className="sc">{p.score}</div>
-            <div className="sips">{sipText(p.sips)}</div>
+            <div className="sips">{sipText(p.sips)} taken</div>
           </div>
         ))}
         {state.players.length === 0 && <p className="note">Scan the QR code to join the game.</p>}
@@ -77,9 +81,12 @@ export function Tv({ code }: { code: string }) {
           <div className="qtop">
             <span className="qcat">{key.cat.t}</span>
             <span className="badge">{key.points} points</span>
-            <span className="badge s">{sipText(key.sips)}</span>
+            <span className="badge s">{sipText(key.sips)} if wrong</span>
           </div>
           <p className="qtext">{q[0]}</p>
+          {penalty && (
+            <p className="penalty" role="status">{name(penalty.playerId)}: take {sipText(penalty.sips)}!</p>
+          )}
           {cur.revealed ? (
             <p className="ans">{q[1]}<small>{q[2]}</small></p>
           ) : cur.buzzer ? (

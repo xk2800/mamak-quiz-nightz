@@ -22,7 +22,7 @@ export function Board({ level, used, onPick }: Props) {
       {POINTS.flatMap((pts, r) =>
         CATEGORIES.map((c, ci) => {
           const k = `${ci}-${r}`, done = !!used[k];
-          const inner = (<><span className="pts">{pts}</span><span className="sip">{sipText(SIPS[r])}</span></>);
+          const inner = (<><span className="pts">{pts}</span><span className="sip">{sipText(SIPS[r])} if wrong</span></>);
           return onPick ? (
             <button key={k} className={`tile${done ? " done" : ""}`} onClick={() => onPick(k)} aria-label={`${c.t} for ${pts}${done ? ", done" : ""}`}>{inner}</button>
           ) : (

@@ -31,7 +31,7 @@ export function ScoreToasts({ state, big = false }: { state: RoomState | null; b
     <div className={`toasts${big ? " big" : ""}`} role="status" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className={`toast ${t.delta > 0 ? "up" : "down"}`}>
-          <b>{t.name}</b> {t.delta > 0 ? "gets" : "loses"} <span className="d">{formatDelta(t.delta)}</span> points
+          <b>{t.name}</b> {t.delta > 0 ? "gets" : "loses"} <span className="d">{t.delta > 0 ? formatDelta(t.delta) : Math.abs(t.delta)}</span> points
         </div>
       ))}
     </div>

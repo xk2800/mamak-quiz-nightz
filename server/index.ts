@@ -125,6 +125,7 @@ export function createServer({ port = 3000, distDir = join(import.meta.dir, ".."
       case "addTime": changed = room.addTime(msg.minutes); break;
       case "end": changed = room.finish(); break;
       case "sound": changed = room.setSound(msg.on, msg.volume); break;
+      case "phoneQuestions": changed = room.setPhoneQuestions(msg.on); break;
       case "soundTest": changed = room.testSound(); break;
       case "lobby": changed = room.toLobby(); break;
     }

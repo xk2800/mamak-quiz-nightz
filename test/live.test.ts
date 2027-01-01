@@ -272,6 +272,19 @@ test("only the host can turn TV sound on or off and set its volume", async () =>
   [host, ...players.map((p) => p.c)].forEach((c) => c.close());
 });
 
+test("only the host can choose whether phones show the question", async () => {
+  const { host, players } = await setup(["Aina"]);
+  expect(host.state!.phoneQuestions).toBe(true);
+  players[0].c.send({ t: "phoneQuestions", on: false });
+  await new Promise((r) => setTimeout(r, 60));
+  expect(host.state!.phoneQuestions).toBe(true);
+  host.send({ t: "phoneQuestions", on: false });
+  await players[0].c.until((s) => s.phoneQuestions === false);
+  host.send({ t: "phoneQuestions", on: true });
+  await players[0].c.until((s) => s.phoneQuestions === true);
+  [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+});
+
 test("the host sees whether each TV can play sound, and can send a test chime", async () => {
   const { host, code, players } = await setup(["Aina"]);
   const tv = await Client.open();

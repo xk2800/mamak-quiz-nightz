@@ -44,9 +44,9 @@ class Client {
   close() { this.ws.close(); }
 }
 
-async function setup(names: string[]) {
+async function setup(names: string[], level?: "easy" | "medium" | "hard") {
   const host = await Client.open();
-  host.send({ t: "create" });
+  host.send({ t: "create", level });
   const { code, token } = await host.next("created");
   const players = [];
   for (const name of names) {
@@ -162,4 +162,33 @@ test("joining a room that doesn't exist gives a clear error", async () => {
   c.send({ t: "join", code: "ZZZZ", role: "player", name: "Ghost" });
   expect((await c.next("error")).code).toBe("no_room");
   c.close();
+});
+
+test("the host picks a level, and switching level gives a fresh board but keeps scores", async () => {
+  const { host, players } = await setup(["Aina"], "hard");
+  let s = await host.until((s) => s.level === "hard");
+  expect(s.level).toBe("hard");
+
+  host.send({ t: "open", k: "1-0" });
+  await host.until((s) => !!s.current);
+  host.send({ t: "close", used: true });
+  host.send({ t: "score", playerId: players[0].id, delta: 400 });
+  await host.until((s) => !!s.used["1-0"] && s.players[0].score === 400);
+
+  players[0].c.send({ t: "level", level: "easy" }); // players can't change it
+  host.send({ t: "level", level: "nonsense" as never }); // unknown levels are ignored
+  await new Promise((r) => setTimeout(r, 60));
+  expect(host.state!.level).toBe("hard");
+
+  host.send({ t: "level", level: "easy" });
+  s = await host.until((s) => s.level === "easy");
+  expect(s.used).toEqual({});
+  expect(s.players[0].score).toBe(400);
+  [host, players[0].c].forEach((c) => c.close());
+});
+
+test("a room made without a level starts on Medium", async () => {
+  const { host } = await setup([]);
+  expect((await host.until(() => true)).level).toBe("medium");
+  host.close();
 });

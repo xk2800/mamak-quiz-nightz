@@ -4,6 +4,7 @@
 import { join, normalize } from "node:path";
 import type { ServerWebSocket } from "bun";
 import { Rooms, type Room } from "./rooms";
+import { isLevel } from "../shared/questions";
 import type { ClientMsg, Role, ServerMsg } from "../shared/protocol";
 
 interface SocketData {
@@ -46,7 +47,7 @@ export function createServer({ port = 3000, distDir = join(import.meta.dir, ".."
 
   function handle(ws: WS, msg: ClientMsg) {
     if (msg.t === "create") {
-      const room = rooms.create();
+      const room = rooms.create(isLevel(msg.level) ? msg.level : "medium");
       attach(ws, room, "host");
       send(ws, { t: "created", code: room.code, token: room.hostToken });
       return broadcast(room);
@@ -101,6 +102,7 @@ export function createServer({ port = 3000, distDir = join(import.meta.dir, ".."
         break;
       }
       case "removePlayer": room.removePlayer(msg.playerId); changed = true; break;
+      case "level": changed = room.setLevel(msg.level); break;
       case "reset": room.reset(); changed = true; break;
     }
     if (changed) broadcast(room);

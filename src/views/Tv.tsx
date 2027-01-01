@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { Board, sipText } from "../components/Board";
 import { COLOURS, ConnBadge, Message, fullscreen } from "../components/common";
 import { useRoom } from "../useRoom";
-import { CATEGORIES, POINTS, SIPS, parseKey } from "../../shared/questions";
+import { LEVEL_NAMES, tileOf } from "../../shared/questions";
 
 export function Tv({ code }: { code: string }) {
   const { state, status, error } = useRoom({ join: { t: "join", code, role: "tv" } });
@@ -18,14 +18,15 @@ export function Tv({ code }: { code: string }) {
   if (!state) return <Message title="Loading the board…" />;
 
   const cur = state.current;
-  const key = cur ? parseKey(cur.k) : null;
-  const q = key ? CATEGORIES[key.ci].q[key.r] : null;
+  const key = cur ? tileOf(state.level, cur.k) : null;
+  const q = key?.q ?? null;
   const name = (id: string | null) => state.players.find((p) => p.id === id)?.name ?? "";
 
   return (
     <div className="tv">
       <header className="top">
         <span className="logo">Mamak Quiz Night</span>
+        <span className="lvl">{LEVEL_NAMES[state.level]}</span>
         <div className="topright">
           <ConnBadge status={status} />
           {!state.hostConnected && <span className="conn">Host is offline</span>}
@@ -33,7 +34,7 @@ export function Tv({ code }: { code: string }) {
         </div>
       </header>
       <main className="tvmain">
-        <Board used={state.used} />
+        <Board level={state.level} used={state.used} />
         <aside className="joinbox">
           {qr && <img src={qr} alt={`QR code to join room ${code}`} />}
           <p>Join on your phone</p>
@@ -55,9 +56,9 @@ export function Tv({ code }: { code: string }) {
       {cur && q && key && (
         <section className="tvq" role="dialog" aria-modal="true">
           <div className="qtop">
-            <span className="qcat">{CATEGORIES[key.ci].t}</span>
-            <span className="badge">{POINTS[key.r]} points</span>
-            <span className="badge s">{sipText(SIPS[key.r])}</span>
+            <span className="qcat">{key.cat.t}</span>
+            <span className="badge">{key.points} points</span>
+            <span className="badge s">{sipText(key.sips)}</span>
           </div>
           <p className="qtext">{q[0]}</p>
           {cur.revealed ? (

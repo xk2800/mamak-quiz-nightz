@@ -4,7 +4,7 @@ import { ConnBadge, Message } from "../components/common";
 import { playerKey, store } from "../storage";
 import { useRoom } from "../useRoom";
 import type { ClientMsg, ServerMsg } from "../../shared/protocol";
-import { CATEGORIES, POINTS, SIPS, parseKey } from "../../shared/questions";
+import { LEVEL_NAMES, tileOf } from "../../shared/questions";
 
 export function Play({ code }: { code: string }) {
   const [token, setToken] = useState(() => store.get(playerKey(code)));
@@ -45,7 +45,7 @@ export function Play({ code }: { code: string }) {
   }
 
   const cur = state.current;
-  const key = cur ? parseKey(cur.k) : null;
+  const key = cur ? tileOf(state.level, cur.k) : null;
   const locked = !!cur?.lockedOut.includes(me);
   const canBuzz = !!cur && cur.buzzOpen && !cur.buzzer && !locked && !cur.revealed;
   const buzzerName = state.players.find((p) => p.id === cur?.buzzer)?.name;
@@ -66,7 +66,7 @@ export function Play({ code }: { code: string }) {
   return (
     <main className={`play${cur?.buzzer === me ? " won" : ""}`}>
       <header className="playtop">
-        <span><b>{self.name}</b> · room {code}</span>
+        <span><b>{self.name}</b> · room {code} · {LEVEL_NAMES[state.level]}</span>
         <ConnBadge status={status} />
       </header>
       <div className="mystats">
@@ -74,10 +74,10 @@ export function Play({ code }: { code: string }) {
         <div><span className="sc">{self.sips}</span><small>{self.sips === 1 ? "sip" : "sips"} to drink</small></div>
       </div>
       {cur && key && (
-        <p className="pq"><b>{CATEGORIES[key.ci].t} · {POINTS[key.r]}</b>{CATEGORIES[key.ci].q[key.r][0]}</p>
+        <p className="pq"><b>{key.cat.t} · {key.points}</b>{key.q[0]}</p>
       )}
       <button className={`buzz${canBuzz ? " live" : ""}`} onClick={buzz} disabled={!canBuzz} aria-live="polite">{label}</button>
-      <p className="note">Wrong answers cost the tile's points and its sips ({key ? sipText(SIPS[key.r]) : "1 to 3 sips"}).</p>
+      <p className="note">Wrong answers cost the tile's points and its sips ({key ? sipText(key.sips) : "1 to 3 sips"}).</p>
     </main>
   );
 }

@@ -2,7 +2,7 @@
 // The server is the only source of truth: clients send intents, the room
 // applies them and the caller broadcasts the new state.
 
-import { CATEGORIES, POINTS, SIPS, parseKey } from "../shared/questions";
+import { isLevel, parseKey, tileOf, type Level } from "../shared/questions";
 import { MAX_PLAYERS, NAME_MAX, type RoomState } from "../shared/protocol";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // no I or O
@@ -26,9 +26,11 @@ export class Room {
   current: RoomState["current"] = null;
   hostSockets = 0;
   lastActive = Date.now();
+  level: Level;
 
-  constructor(code: string) {
+  constructor(code: string, level: Level = "medium") {
     this.code = code;
+    this.level = level;
   }
 
   touch() {
@@ -42,6 +44,7 @@ export class Room {
   state(): RoomState {
     return {
       code: this.code,
+      level: this.level,
       players: this.players.map((p) => ({
         id: p.id,
         name: p.name,
@@ -102,8 +105,16 @@ export class Room {
   }
 
   tile() {
-    const key = this.current && parseKey(this.current.k);
-    return key ? { points: POINTS[key.r], sips: SIPS[key.r], q: CATEGORIES[key.ci].q[key.r] } : null;
+    return this.current ? tileOf(this.level, this.current.k) : null;
+  }
+
+  /** Switch difficulty. The board starts fresh; scores and sips stay. */
+  setLevel(level: unknown): boolean {
+    if (!isLevel(level) || level === this.level) return false;
+    this.level = level;
+    this.used = {};
+    this.current = null;
+    return true;
   }
 
   /** Judge the player who buzzed. Right: points and reveal. Wrong: lose points, drink, others may buzz. */
@@ -175,12 +186,12 @@ function uniqueName(name: string, players: Player[]) {
 export class Rooms {
   private map = new Map<string, Room>();
 
-  create(): Room {
+  create(level: Level = "medium"): Room {
     let code = "";
     do {
       code = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join("");
     } while (this.map.has(code));
-    const room = new Room(code);
+    const room = new Room(code, level);
     this.map.set(code, room);
     return room;
   }

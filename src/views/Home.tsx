@@ -3,17 +3,19 @@ import { navigate } from "../router";
 import { hostKey, store } from "../storage";
 import { wsUrl } from "../useRoom";
 import type { ServerMsg } from "../../shared/protocol";
+import { LEVELS, LEVEL_NAMES, type Level } from "../../shared/questions";
 
 export function Home() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [level, setLevel] = useState<Level>("medium");
 
   const host = () => {
     setBusy(true);
     setErr("");
     const ws = new WebSocket(wsUrl());
-    ws.onopen = () => ws.send(JSON.stringify({ t: "create" }));
+    ws.onopen = () => ws.send(JSON.stringify({ t: "create", level }));
     ws.onmessage = (e) => {
       const msg: ServerMsg = JSON.parse(e.data);
       if (msg.t === "created") {
@@ -40,6 +42,11 @@ export function Home() {
         <section className="card">
           <h2>Hosting?</h2>
           <p>Run the game from your laptop, then open the TV board on the big screen.</p>
+          <div className="levels" role="group" aria-label="Difficulty">
+            {LEVELS.map((l) => (
+              <button key={l} type="button" className={l === level ? "on" : ""} aria-pressed={l === level} onClick={() => setLevel(l)}>{LEVEL_NAMES[l]}</button>
+            ))}
+          </div>
           <button className="big pri" onClick={host} disabled={busy}>{busy ? "Making a room…" : "Host a game"}</button>
         </section>
         <section className="card">

@@ -1,5 +1,7 @@
 // Messages between the browser and the Bun server.
 
+import type { Level } from "./questions";
+
 export type Role = "host" | "tv" | "player";
 
 export interface PublicPlayer {
@@ -14,6 +16,7 @@ export interface PublicPlayer {
 
 export interface RoomState {
   code: string;
+  level: Level;
   players: PublicPlayer[];
   used: Record<string, true>;
   current: null | {
@@ -30,7 +33,7 @@ export interface RoomState {
 }
 
 export type ClientMsg =
-  | { t: "create" }
+  | { t: "create"; level?: Level }
   | { t: "join"; code: string; role: Role; token?: string; name?: string }
   | { t: "buzz" }
   // host only
@@ -43,6 +46,7 @@ export type ClientMsg =
   | { t: "sips"; playerId: string; delta: number }
   | { t: "addPlayer"; name: string }
   | { t: "removePlayer"; playerId: string }
+  | { t: "level"; level: Level }
   | { t: "reset" };
 
 export type ServerMsg =

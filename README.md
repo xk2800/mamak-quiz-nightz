@@ -2,11 +2,11 @@
 
 A Malaysian party quiz game with live rooms. The host runs the game from a laptop, the board goes on the TV, and everyone buzzes in from their own phone.
 
-Six cheeky categories, 30 questions from 200 to 1000 points, and a sip count on every tile if you're playing it as a drinking game.
+Six cheeky categories, three difficulty levels with 30 questions each (200 to 1000 points), and a sip count on every tile if you're playing it as a drinking game.
 
 ## How to play
 
-1. **Host:** open the site on your laptop and press **Host a game**. You get a 4-letter room code.
+1. **Host:** open the site on your laptop, pick **Easy**, **Medium** or **Hard**, and press **Host a game**. You get a 4-letter room code.
 2. **TV:** press **Open TV board** and put that tab on the TV (cast the tab, or open the same link in the TV's browser). It shows the board, the open question, the scores and a QR code.
 3. **Players:** scan the QR code or go to the site and type the room code, then enter a name. Up to 12 players.
 4. **Play:** the host picks a tile. Buzzers open on every phone, and the first buzz wins. The host sees the answer privately and marks it right or wrong.
@@ -15,6 +15,8 @@ Six cheeky categories, 30 questions from 200 to 1000 points, and a sip count on 
 5. Press **Back to board** when you're done with a question. The tile greys out.
 
 Sips per tile: 200 = 1 sip, 400 and 600 = 2 sips, 800 and 1000 = 3 sips. Players see their own points and sips on their phone.
+
+The host can switch the level between questions. That gives a fresh board and keeps everyone's scores and sips. The level shows on the TV and on phones.
 
 The host can also add players who don't have a phone, give points to anyone, fix scores and sips, reset the buzzers, remove a player and reset the game. If anyone refreshes or loses signal, they rejoin the same seat automatically.
 
@@ -27,7 +29,7 @@ The host can also add players who don't have a phone, give points to anyone, fix
 - **Git Push --Force:** tech and coding trivia
 - **Kena Bagi Chop:** government office and adulting questions
 
-Prices in Ringgit Rollercoaster are rough and were checked in late December 2026. The fake headlines in Scam or Legit? were made up for the game. Questions live in `shared/questions.ts`.
+Prices in Ringgit Rollercoaster are rough and were checked in late December 2026. The fake headlines in Scam or Legit? were made up for the game. Questions live in `shared/questions.ts`, with the same categories, point tiers and sips on every level. Medium is the original set.
 
 ## Local development
 
@@ -44,7 +46,7 @@ Open http://localhost:5173. Phones on the same Wi-Fi can join using the network 
 Other scripts:
 
 ```
-bun test             # plays real WebSocket games against the server (buzz order, lockouts, reconnects)
+bun test             # plays real WebSocket games against the server (buzz order, lockouts, reconnects, levels) and checks the question sets
 bun run typecheck
 bun run build        # builds the client into dist/
 bun run start        # serves dist/ and the rooms on $PORT (default 3000)

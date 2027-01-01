@@ -3,7 +3,7 @@ import { Board, sipText } from "../components/Board";
 import { COLOURS, ConnBadge, Message, Shell } from "../components/common";
 import { hostKey, store } from "../storage";
 import { useRoom } from "../useRoom";
-import { CATEGORIES, POINTS, SIPS, parseKey } from "../../shared/questions";
+import { LEVELS, LEVEL_NAMES, tileOf } from "../../shared/questions";
 
 export function Host({ code }: { code: string }) {
   const token = useMemo(() => store.get(hostKey(code)), [code]);
@@ -18,9 +18,9 @@ export function Host({ code }: { code: string }) {
   if (!state) return <Message title="Opening your room…" />;
 
   const cur = state.current;
-  const key = cur ? parseKey(cur.k) : null;
-  const q = key ? CATEGORIES[key.ci].q[key.r] : null;
-  const pts = key ? POINTS[key.r] : 0;
+  const tile = cur ? tileOf(state.level, cur.k) : null;
+  const key = tile, q = tile?.q ?? null;
+  const pts = tile?.points ?? 0;
   const name = (id: string | null) => state.players.find((p) => p.id === id)?.name ?? "Someone";
   const joinUrl = `${location.origin}/play/${code}`;
 
@@ -34,6 +34,7 @@ export function Host({ code }: { code: string }) {
     <Shell right={<>
       <ConnBadge status={status} />
       <span className="code">Room <b>{code}</b></span>
+      <span className="lvl">{LEVEL_NAMES[state.level]}</span>
       <a className="hb pri" href={`/tv/${code}`} target="_blank" rel="noreferrer">Open TV board</a>
       <button className={`hb${armed ? " arm" : ""}`} onClick={reset}>{armed ? "Tap again to reset" : "Reset game"}</button>
     </>}>
@@ -42,9 +43,9 @@ export function Host({ code }: { code: string }) {
         {cur && q && key ? (
           <section className="hostq">
             <div className="qtop">
-              <span className="qcat">{CATEGORIES[key.ci].t}</span>
+              <span className="qcat">{key.cat.t}</span>
               <span className="badge">{pts} points</span>
-              <span className="badge s">{sipText(SIPS[key.r])}</span>
+              <span className="badge s">{sipText(key.sips)}</span>
             </div>
             <p className="hq">{q[0]}</p>
             <p className="peek">Answer, only on your screen: <b>{q[1]}</b> <span>{q[2]}</span></p>
@@ -54,7 +55,7 @@ export function Host({ code }: { code: string }) {
                   <p className="who"><b>{name(cur.buzzer)}</b> buzzed first</p>
                   <div className="row">
                     <button className="big ok" onClick={() => send({ t: "judge", correct: true })}>Right (+{pts})</button>
-                    <button className="big bad" onClick={() => send({ t: "judge", correct: false })}>Wrong (−{pts}, {sipText(SIPS[key.r])})</button>
+                    <button className="big bad" onClick={() => send({ t: "judge", correct: false })}>Wrong (−{pts}, {sipText(key.sips)})</button>
                   </div>
                 </>
               ) : cur.revealed ? (
@@ -74,7 +75,16 @@ export function Host({ code }: { code: string }) {
             </div>
           </section>
         ) : (
-          <Board used={state.used} onPick={(k) => send({ t: "open", k })} />
+          <>
+            <Board level={state.level} used={state.used} onPick={(k) => send({ t: "open", k })} />
+            <div className="levels" role="group" aria-label="Difficulty">
+              <span>Difficulty</span>
+              {LEVELS.map((l) => (
+                <button key={l} className={l === state.level ? "on" : ""} aria-pressed={l === state.level} onClick={() => send({ t: "level", level: l })}>{LEVEL_NAMES[l]}</button>
+              ))}
+              <span className="note">Switching level gives a fresh board. Scores and sips stay.</span>
+            </div>
+          </>
         )}
 
         <section className="players">

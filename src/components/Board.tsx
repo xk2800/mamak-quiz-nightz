@@ -1,6 +1,7 @@
-import { CATEGORIES, POINTS, SIPS } from "../../shared/questions";
+import { POINTS, QUESTIONS, SIPS, type Level } from "../../shared/questions";
 
 interface Props {
+  level: Level;
   used: Record<string, true>;
   onPick?: (k: string) => void;
 }
@@ -8,7 +9,8 @@ interface Props {
 const sipText = (n: number) => `${n} sip${n === 1 ? "" : "s"}`;
 
 /** The 6×5 grid. Tiles are buttons for the host and plain boxes on the TV. */
-export function Board({ used, onPick }: Props) {
+export function Board({ level, used, onPick }: Props) {
+  const CATEGORIES = QUESTIONS[level];
   return (
     <div className="board" aria-label="Question board">
       {CATEGORIES.map((c) => (

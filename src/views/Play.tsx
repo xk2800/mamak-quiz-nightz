@@ -7,7 +7,9 @@ import type { ClientMsg, ServerMsg } from "../../shared/protocol";
 import { LEVEL_NAMES, tileOf } from "../../shared/questions";
 import { HowTo } from "../components/HowTo";
 import { usePenalty } from "../usePenalty";
-import { useCountdown } from "../useCountdown";
+import { useCountdown, useGameClock } from "../useCountdown";
+import { Clock } from "../components/Clock";
+import { ranked, winnerLine } from "../components/FinalScores";
 import { Countdown } from "../components/Countdown";
 
 export function Play({ code }: { code: string }) {
@@ -27,6 +29,7 @@ export function Play({ code }: { code: string }) {
   const { state, status, error, send } = useRoom({ join, onMessage });
   const penalty = usePenalty(state?.penalty ?? null);
   const secsLeft = useCountdown(state?.countdown ?? null);
+  const clock = useGameClock(state?.clock ?? null);
 
   if (!join || (error && !state && !token)) {
     return (
@@ -56,7 +59,7 @@ export function Play({ code }: { code: string }) {
   const canBuzz = !!cur && cur.buzzOpen && !cur.buzzer && !locked && !cur.revealed;
   const buzzerName = state.players.find((p) => p.id === cur?.buzzer)?.name;
 
-  let label = "Wait for the next question";
+  let label = state.clock?.paused ? "Game paused" : "Wait for the next question";
   if (cur?.revealed) label = "Answer is on the TV";
   else if (cur?.buzzer === me) label = "You buzzed first! Answer now";
   else if (cur?.buzzer) label = `${buzzerName} got it first`;
@@ -68,6 +71,30 @@ export function Play({ code }: { code: string }) {
     send({ t: "buzz" });
     try { navigator.vibrate?.(60); } catch { /* not supported */ }
   };
+
+  if (state.phase === "over") {
+    const order = ranked(state.players);
+    const place = order.findIndex((p) => p.id === me) + 1;
+    const totalSips = state.players.reduce((n, p) => n + p.sips, 0);
+    return (
+      <main className="play">
+        <header className="playtop">
+          <span><b>{self.name}</b> · room {code}</span>
+          <ConnBadge status={status} />
+        </header>
+        <section className="final mine">
+          <h2>Time's up!</h2>
+          <p className="winner">{winnerLine(state.players)}</p>
+          <div className="mystats">
+            <div><span className="sc">{place > 0 ? `#${place}` : "-"}</span><small>your place</small></div>
+            <div><span className="sc">{self.score}</span><small>points</small></div>
+            <div><span className="sc">{self.sips}</span><small>{self.sips === 1 ? "sip" : "sips"} taken</small></div>
+          </div>
+          <p className="note">Sips taken by everyone: {totalSips}</p>
+        </section>
+      </main>
+    );
+  }
 
   if (state.phase !== "playing") {
     return (
@@ -92,6 +119,7 @@ export function Play({ code }: { code: string }) {
     <main className={`play${cur?.buzzer === me ? " won" : ""}`}>
       <header className="playtop">
         <span><b>{self.name}</b> · room {code} · {LEVEL_NAMES[state.level]} set {state.set}</span>
+        <Clock clock={clock} />
         <ConnBadge status={status} />
       </header>
       <div className="mystats">

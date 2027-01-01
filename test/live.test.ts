@@ -1,5 +1,5 @@
 // Opens real WebSocket clients against the Bun server and plays through a question.
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createServer } from "../server/index";
 import type { ClientMsg, RoomState, ServerMsg } from "../shared/protocol";
 
@@ -7,7 +7,7 @@ let app: ReturnType<typeof createServer>;
 let url = "";
 
 beforeAll(() => {
-  app = createServer({ port: 0, distDir: "/nonexistent" });
+  app = createServer({ port: 0, distDir: "/nonexistent", timing: { introMs: 0, minuteMs: 60_000 } });
   url = `ws://localhost:${app.server.port}/ws`;
 });
 afterAll(() => app.stop());
@@ -18,9 +18,9 @@ class Client {
   state: RoomState | null = null;
   private waiters: { pred: (m: ServerMsg) => boolean; res: (m: ServerMsg) => void }[] = [];
 
-  static async open() {
+  static async open(at = url) {
     const c = new Client();
-    c.ws = new WebSocket(url);
+    c.ws = new WebSocket(at);
     c.ws.onmessage = (e) => {
       const m: ServerMsg = JSON.parse(e.data as string);
       c.msgs.push(m);
@@ -44,20 +44,20 @@ class Client {
   close() { this.ws.close(); }
 }
 
-async function setup(names: string[], level?: "easy" | "medium" | "hard", set?: number, opts: { lobby?: boolean } = {}) {
-  const host = await Client.open();
+async function setup(names: string[], level?: "easy" | "medium" | "hard", set?: number, opts: { lobby?: boolean; at?: string } = {}) {
+  const host = await Client.open(opts.at);
   host.send({ t: "create", level, set });
   const { code, token } = await host.next("created");
   const players = [];
   for (const name of names) {
-    const p = await Client.open();
+    const p = await Client.open(opts.at);
     p.send({ t: "join", code, role: "player", name });
     const j = await p.next("joined");
     players.push({ c: p, id: j.playerId!, token: j.token });
   }
   await host.until((s) => s.players.length === names.length);
   if (!opts.lobby) {
-    host.send({ t: "start", seconds: 0 });
+    host.send({ t: "start", minutes: 30 });
     await host.until((s) => s.phase === "playing");
   }
   return { host, code, token, players };
@@ -230,51 +230,117 @@ test("a room made without a set starts on set 1", async () => {
 test("a new room waits in the lobby, and tiles can't open until the game starts", async () => {
   const { host, players } = await setup(["Aina"], undefined, undefined, { lobby: true });
   expect(host.state!.phase).toBe("lobby");
-  expect(host.state!.countdown).toBeNull();
+  expect(host.state!.clock).toBeNull();
   host.send({ t: "open", k: "0-0" });
   await new Promise((r) => setTimeout(r, 60));
   expect(host.state!.current).toBeNull();
-  players[0].c.send({ t: "start", seconds: 0 }); // players can't start the game
+  players[0].c.send({ t: "start", minutes: 30 }); // players can't start the game
   await new Promise((r) => setTimeout(r, 60));
   expect(host.state!.phase).toBe("lobby");
   [host, ...players.map((p) => p.c)].forEach((c) => c.close());
 });
 
-test("the host's countdown runs, then the game goes live for everyone", async () => {
-  const { host, code, players } = await setup(["Aina"], undefined, undefined, { lobby: true });
-  host.send({ t: "start", seconds: 1 });
-  const s = await host.until((s) => s.phase === "countdown");
-  expect(s.countdown!.seconds).toBe(1);
-  expect(s.countdown!.msLeft).toBeGreaterThan(500);
-  expect(s.countdown!.msLeft).toBeLessThanOrEqual(1000);
-  // Someone joining mid-countdown lands in the countdown too.
-  const tv = await Client.open();
-  tv.send({ t: "join", code, role: "tv" });
-  const tvs = await tv.until((s) => s.phase === "countdown");
-  expect(tvs.countdown!.msLeft).toBeLessThanOrEqual(1000);
-  // A second start during the countdown is ignored.
-  host.send({ t: "start", seconds: 60 });
-  await Promise.all([host, tv, players[0].c].map((c) => c.until((s) => s.phase === "playing")));
-  expect(host.state!.countdown).toBeNull();
-  host.send({ t: "open", k: "0-0" });
-  await host.until((s) => s.current?.k === "0-0");
-  [host, tv, ...players.map((p) => p.c)].forEach((c) => c.close());
-});
+// A second server where the 3-2-1 takes 300 ms and a "minute" of game time takes 400 ms.
+describe("game clock", () => {
+  let fast: ReturnType<typeof createServer>;
+  let at = "";
+  beforeAll(() => {
+    fast = createServer({ port: 0, distDir: "/nonexistent", timing: { introMs: 300, minuteMs: 400 } });
+    at = `ws://localhost:${fast.server.port}/ws`;
+  });
+  afterAll(() => fast.stop());
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-test("going back to the lobby stops a countdown, and a new game returns to the lobby", async () => {
-  const { host, players } = await setup(["Aina"], undefined, undefined, { lobby: true });
-  host.send({ t: "start", seconds: 1 });
-  await host.until((s) => s.phase === "countdown");
-  host.send({ t: "lobby" });
-  await host.until((s) => s.phase === "lobby");
-  await new Promise((r) => setTimeout(r, 1200));
-  expect(host.state!.phase).toBe("lobby"); // the old timer didn't fire
-  host.send({ t: "start", seconds: 0 });
-  await host.until((s) => s.phase === "playing");
-  host.send({ t: "score", playerId: players[0].id, delta: 200 });
-  await host.until((s) => s.players[0].score === 200);
-  host.send({ t: "reset" });
-  const s = await host.until((s) => s.phase === "lobby");
-  expect(s.players[0].score).toBe(0);
-  [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+  test("start runs a 3-2-1, then the game clock, for everyone including late joiners", async () => {
+    const { host, code, players } = await setup(["Aina"], undefined, undefined, { lobby: true, at });
+    host.send({ t: "start", minutes: 5 });
+    const s = await host.until((s) => s.phase === "countdown");
+    expect(s.countdown!.msLeft).toBeLessThanOrEqual(300);
+    const tv = await Client.open(at);
+    tv.send({ t: "join", code, role: "tv" });
+    await Promise.all([host, tv, players[0].c].map((c) => c.until((s) => s.phase === "playing")));
+    expect(host.state!.clock!.totalMs).toBe(5 * 400);
+    expect(host.state!.clock!.msLeft).toBeGreaterThan(1500);
+    host.send({ t: "start", minutes: 9 }); // ignored once the game is on
+    host.send({ t: "open", k: "0-0" });
+    await host.until((s) => s.current?.k === "0-0");
+    expect(host.state!.clock!.totalMs).toBe(2000);
+    [host, tv, ...players.map((p) => p.c)].forEach((c) => c.close());
+  });
+
+  test("when time runs out the game is over: board locked, unanswered question put back", async () => {
+    const { host, players } = await setup(["Aina", "Ben"], undefined, undefined, { lobby: true, at });
+    host.send({ t: "start", minutes: 1 });
+    await host.until((s) => s.phase === "playing");
+    host.send({ t: "score", playerId: players[1].id, delta: 400 });
+    host.send({ t: "open", k: "2-2" });
+    await host.until((s) => s.current?.k === "2-2");
+    const over = await host.until((s) => s.phase === "over");
+    expect(over.current).toBeNull();
+    expect(over.used["2-2"]).toBeUndefined();
+    expect(over.clock!.msLeft).toBe(0);
+    await players[0].c.until((s) => s.phase === "over");
+    host.send({ t: "open", k: "0-0" });
+    players[0].c.send({ t: "buzz" });
+    await wait(60);
+    expect(host.state!.current).toBeNull();
+    // Adding time after the end carries the game on.
+    host.send({ t: "addTime", minutes: 1 });
+    const again = await host.until((s) => s.phase === "playing");
+    expect(again.players.find((p) => p.id === players[1].id)!.score).toBe(400);
+    [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+  });
+
+  test("a revealed question still counts when time runs out, and the host can end early", async () => {
+    const { host, players } = await setup(["Aina"], undefined, undefined, { lobby: true, at });
+    host.send({ t: "start", minutes: 10 });
+    await host.until((s) => s.phase === "playing");
+    host.send({ t: "open", k: "1-1" });
+    await host.until((s) => s.current?.k === "1-1");
+    host.send({ t: "reveal" });
+    await host.until((s) => !!s.current?.revealed);
+    host.send({ t: "end" });
+    const over = await host.until((s) => s.phase === "over");
+    expect(over.used["1-1"]).toBe(true);
+    [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+  });
+
+  test("pausing freezes the clock and blocks tiles and buzzing; adding time extends it", async () => {
+    const { host, players } = await setup(["Aina"], undefined, undefined, { lobby: true, at });
+    host.send({ t: "start", minutes: 2 });
+    await host.until((s) => s.phase === "playing");
+    host.send({ t: "pause" });
+    const p1 = await host.until((s) => !!s.clock?.paused);
+    await wait(1000);
+    host.send({ t: "addTime", minutes: 1 });
+    const p2 = await host.until((s) => s.clock!.totalMs === 1200);
+    expect(p2.phase).toBe("playing"); // didn't run out while paused
+    expect(p2.clock!.msLeft).toBe(p1.clock!.msLeft + 400);
+    host.send({ t: "open", k: "0-0" });
+    await wait(60);
+    expect(host.state!.current).toBeNull();
+    host.send({ t: "resume" });
+    await host.until((s) => !s.clock!.paused);
+    await host.until((s) => s.phase === "over");
+    [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+  });
+
+  test("going back to the lobby stops the clock, and a new game returns to the lobby", async () => {
+    const { host, players } = await setup(["Aina"], undefined, undefined, { lobby: true, at });
+    host.send({ t: "start", minutes: 1 });
+    await host.until((s) => s.phase === "playing");
+    host.send({ t: "lobby" });
+    await host.until((s) => s.phase === "lobby");
+    await wait(700);
+    expect(host.state!.phase).toBe("lobby"); // the old timer didn't fire
+    host.send({ t: "start", minutes: 30 });
+    await host.until((s) => s.phase === "playing");
+    host.send({ t: "score", playerId: players[0].id, delta: 200 });
+    await host.until((s) => s.players[0].score === 200);
+    host.send({ t: "reset" });
+    const s = await host.until((s) => s.phase === "lobby");
+    expect(s.players[0].score).toBe(0);
+    expect(s.clock).toBeNull();
+    [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+  });
 });

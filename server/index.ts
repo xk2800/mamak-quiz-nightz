@@ -3,7 +3,7 @@
 
 import { join, normalize } from "node:path";
 import type { ServerWebSocket } from "bun";
-import { Rooms, type Room } from "./rooms";
+import { REAL_TIMING, Rooms, type Room, type Timing } from "./rooms";
 import { isLevel } from "../shared/questions";
 import type { ClientMsg, Role, ServerMsg } from "../shared/protocol";
 
@@ -15,8 +15,8 @@ interface SocketData {
 
 type WS = ServerWebSocket<SocketData>;
 
-export function createServer({ port = 3000, distDir = join(import.meta.dir, "..", "dist") } = {}) {
-  const rooms = new Rooms();
+export function createServer({ port = 3000, distDir = join(import.meta.dir, "..", "dist"), timing = REAL_TIMING as Timing } = {}) {
+  const rooms = new Rooms(timing);
   const sweeper = setInterval(() => rooms.sweep(), 10 * 60 * 1000);
 
   const send = (ws: WS, msg: ServerMsg): void => { ws.send(JSON.stringify(msg)); };
@@ -49,6 +49,7 @@ export function createServer({ port = 3000, distDir = join(import.meta.dir, ".."
     if (msg.t === "create") {
       const level = isLevel(msg.level) ? msg.level : "medium";
       const room = rooms.create(level, typeof msg.set === "number" ? msg.set : 1);
+      room.onChange = () => broadcast(room);
       attach(ws, room, "host");
       send(ws, { t: "created", code: room.code, token: room.hostToken });
       return broadcast(room);
@@ -105,7 +106,11 @@ export function createServer({ port = 3000, distDir = join(import.meta.dir, ".."
       case "removePlayer": room.removePlayer(msg.playerId); changed = true; break;
       case "level": changed = room.setBoard(msg.level, msg.set ?? 1); break;
       case "reset": room.reset(); changed = true; break;
-      case "start": changed = room.start(msg.seconds, () => broadcast(room)); break;
+      case "start": changed = room.start(msg.minutes); break;
+      case "pause": changed = room.pause(); break;
+      case "resume": changed = room.resume(); break;
+      case "addTime": changed = room.addTime(msg.minutes); break;
+      case "end": changed = room.finish(); break;
       case "lobby": changed = room.toLobby(); break;
     }
     if (changed) broadcast(room);

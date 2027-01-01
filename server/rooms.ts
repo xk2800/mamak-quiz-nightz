@@ -3,7 +3,11 @@
 // applies them and the caller broadcasts the new state.
 
 import { isLevel, isSet, parseKey, tileOf, type Level } from "../shared/questions";
-import { COUNTDOWN_MAX, MAX_PLAYERS, NAME_MAX, type Phase, type RoomState } from "../shared/protocol";
+import { GAME_MINUTES_MAX, INTRO_SECONDS, MAX_PLAYERS, NAME_MAX, type Phase, type RoomState } from "../shared/protocol";
+
+/** Timing knobs. Tests shrink these so a "minute" takes milliseconds. */
+export interface Timing { introMs: number; minuteMs: number }
+export const REAL_TIMING: Timing = { introMs: INTRO_SECONDS * 1000, minuteMs: 60_000 };
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // no I or O
 const ROOM_IDLE_MS = 6 * 60 * 60 * 1000;
@@ -31,9 +35,16 @@ export class Room {
   level: Level;
   set: number;
   phase: Phase = "lobby";
-  private countdownEndsAt = 0;
-  private countdownSeconds = 0;
-  private countdownTimer: ReturnType<typeof setTimeout> | undefined;
+  private introEndsAt = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** When the game clock runs out (while running), or how much is left (while paused). */
+  private clockEndsAt = 0;
+  private clockLeft = 0;
+  private clockTotal = 0;
+  paused = false;
+  /** Called when the room changes on its own (the 3-2-1 ends, time runs out), so the caller can broadcast. */
+  onChange: () => void = () => {};
+  timing: Timing = REAL_TIMING;
 
   constructor(code: string, level: Level = "medium", set = 1) {
     this.code = code;
@@ -54,7 +65,10 @@ export class Room {
       code: this.code,
       phase: this.phase,
       countdown: this.phase === "countdown"
-        ? { msLeft: Math.max(0, this.countdownEndsAt - Date.now()), seconds: this.countdownSeconds }
+        ? { msLeft: Math.max(0, this.introEndsAt - Date.now()), seconds: Math.round(this.timing.introMs / 1000) }
+        : null,
+      clock: this.phase === "playing" || this.phase === "over"
+        ? { msLeft: this.msLeft(), totalMs: this.clockTotal, paused: this.paused }
         : null,
       level: this.level,
       set: this.set,
@@ -102,38 +116,114 @@ export class Room {
     }
   }
 
-  /**
-   * Start the game from the lobby after a countdown of `seconds` (0 starts at once).
-   * `onLive` runs when the countdown ends, so the caller can broadcast the new phase.
-   */
-  start(seconds: unknown, onLive: () => void): boolean {
-    if (this.phase !== "lobby" || typeof seconds !== "number" || !Number.isFinite(seconds)) return false;
-    const s = Math.min(COUNTDOWN_MAX, Math.max(0, Math.round(seconds)));
-    clearTimeout(this.countdownTimer);
-    if (s === 0) { this.phase = "playing"; return true; }
-    this.phase = "countdown";
-    this.countdownSeconds = s;
-    this.countdownEndsAt = Date.now() + s * 1000;
-    this.countdownTimer = setTimeout(() => {
-      if (this.phase !== "countdown") return;
+  /** Game time left, in milliseconds. */
+  msLeft(): number {
+    if (this.phase === "over") return 0;
+    if (this.phase !== "playing") return 0;
+    return this.paused ? this.clockLeft : Math.max(0, this.clockEndsAt - Date.now());
+  }
+
+  private schedule(ms: number, fn: () => void) {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(fn, Math.max(0, ms));
+  }
+
+  /** Start from the lobby: a short 3-2-1, then a game clock of `minutes`. */
+  start(minutes: unknown): boolean {
+    if (this.phase !== "lobby" || typeof minutes !== "number" || !Number.isFinite(minutes)) return false;
+    const m = Math.min(GAME_MINUTES_MAX, Math.max(1, Math.round(minutes)));
+    this.clockTotal = m * this.timing.minuteMs;
+    this.paused = false;
+    const goLive = () => {
       this.phase = "playing";
-      onLive();
-    }, s * 1000);
+      this.clockEndsAt = Date.now() + this.clockTotal;
+      this.schedule(this.clockTotal, () => this.timeUp());
+    };
+    if (this.timing.introMs <= 0) { goLive(); return true; }
+    this.phase = "countdown";
+    this.introEndsAt = Date.now() + this.timing.introMs;
+    this.schedule(this.timing.introMs, () => {
+      if (this.phase !== "countdown") return;
+      goLive();
+      this.onChange();
+    });
     return true;
   }
 
-  /** Back to the lobby: stops a running countdown and closes any open question. Scores stay. */
+  private timeUp() {
+    if (this.phase !== "playing" || this.paused) return;
+    this.finish();
+    this.onChange();
+  }
+
+  pause(): boolean {
+    if (this.phase !== "playing" || this.paused) return false;
+    this.clockLeft = Math.max(0, this.clockEndsAt - Date.now());
+    this.paused = true;
+    clearTimeout(this.timer);
+    return true;
+  }
+
+  resume(): boolean {
+    if (this.phase !== "playing" || !this.paused) return false;
+    this.paused = false;
+    this.clockEndsAt = Date.now() + this.clockLeft;
+    this.schedule(this.clockLeft, () => this.timeUp());
+    return true;
+  }
+
+  /** Add game time. After time's up, adding time carries the game on. */
+  addTime(minutes: unknown): boolean {
+    if (typeof minutes !== "number" || !Number.isFinite(minutes)) return false;
+    const m = Math.min(60, Math.max(1, Math.round(minutes)));
+    const ms = m * this.timing.minuteMs;
+    if (this.phase === "over") {
+      this.phase = "playing";
+      this.paused = false;
+      this.clockTotal += ms;
+      this.clockEndsAt = Date.now() + ms;
+      this.schedule(ms, () => this.timeUp());
+      return true;
+    }
+    if (this.phase !== "playing") return false;
+    this.clockTotal += ms;
+    if (this.paused) this.clockLeft += ms;
+    else {
+      this.clockEndsAt += ms;
+      this.schedule(this.clockEndsAt - Date.now(), () => this.timeUp());
+    }
+    return true;
+  }
+
+  /**
+   * Time's up (or the host ends the game). An open question that was already
+   * answered or revealed counts as played; one still waiting is put back, so
+   * nobody wins or loses points on it.
+   */
+  finish(): boolean {
+    if (this.phase !== "playing") return false;
+    clearTimeout(this.timer);
+    if (this.current?.revealed) this.used[this.current.k] = true;
+    this.current = null;
+    this.penalty = null;
+    this.paused = false;
+    this.phase = "over";
+    return true;
+  }
+
+  /** Back to the lobby: stops the clock and closes any open question. Scores stay. */
   toLobby(): boolean {
     if (this.phase === "lobby") return false;
-    clearTimeout(this.countdownTimer);
+    clearTimeout(this.timer);
     this.phase = "lobby";
+    this.paused = false;
     this.current = null;
     this.penalty = null;
     return true;
   }
 
   open(k: unknown): boolean {
-    if (this.phase !== "playing" || !parseKey(k)) return false;
+    if (this.phase !== "playing" || this.paused || !parseKey(k)) return false;
     this.current = { k: k as string, revealed: false, buzzOpen: true, buzzer: null, lockedOut: [] };
     this.penalty = null;
     return true;
@@ -142,7 +232,7 @@ export class Room {
   /** First buzz wins. Returns true if this buzz took the question. */
   buzz(playerId: string): boolean {
     const c = this.current;
-    if (!c || !c.buzzOpen || c.buzzer || c.revealed) return false;
+    if (!c || !c.buzzOpen || c.buzzer || c.revealed || this.paused) return false;
     if (c.lockedOut.includes(playerId) || !this.player(playerId)) return false;
     c.buzzer = playerId;
     c.buzzOpen = false;
@@ -218,8 +308,9 @@ export class Room {
 
   /** New game: scores, sips and the board start over, and everyone goes back to the lobby. */
   reset() {
-    clearTimeout(this.countdownTimer);
+    clearTimeout(this.timer);
     this.phase = "lobby";
+    this.paused = false;
     for (const p of this.players) { p.score = 0; p.sips = 0; }
     this.used = {};
     this.current = null;
@@ -240,6 +331,7 @@ function uniqueName(name: string, players: Player[]) {
 
 export class Rooms {
   private map = new Map<string, Room>();
+  constructor(private timing: Timing = REAL_TIMING) {}
 
   create(level: Level = "medium", set = 1): Room {
     let code = "";
@@ -247,6 +339,7 @@ export class Rooms {
       code = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join("");
     } while (this.map.has(code));
     const room = new Room(code, level, set);
+    room.timing = this.timing;
     this.map.set(code, room);
     return room;
   }
@@ -258,7 +351,7 @@ export class Rooms {
   /** Drop rooms nobody has touched for a while and that have no open connections. */
   sweep(now = Date.now()) {
     for (const [code, room] of this.map) {
-      if (room.connections === 0 && now - room.lastActive > ROOM_IDLE_MS) this.map.delete(code);
+      if (room.connections === 0 && now - room.lastActive > ROOM_IDLE_MS) { room.toLobby(); this.map.delete(code); }
     }
   }
 

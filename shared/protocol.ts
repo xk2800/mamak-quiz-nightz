@@ -41,6 +41,8 @@ export interface RoomState {
     buzzer: string | null;
     /** players who already answered wrong on this question */
     lockedOut: string[];
+    /** the player the host marked right, if any (a plain reveal leaves this null) */
+    rightBy: string | null;
   };
   hostConnected: boolean;
   /** TV sound, set from the host laptop: on or off, and a volume from 0 to 1. */

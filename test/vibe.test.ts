@@ -9,7 +9,7 @@ const base: RoomState = {
     { id: "a", name: "Aina", score: 0, sips: 0, connected: true, manual: false },
     { id: "b", name: "Ben", score: 0, sips: 0, connected: true, manual: false },
   ],
-  used: {}, current: { k: "0-0", revealed: false, buzzOpen: true, buzzer: null, lockedOut: [] },
+  used: {}, current: { k: "0-0", revealed: false, buzzOpen: true, buzzer: null, lockedOut: [], rightBy: null },
   hostConnected: true, penalty: null, sound: { on: true, volume: 0.7 },
 };
 const next = (patch: Partial<RoomState>): RoomState => ({ ...base, ...patch });
@@ -22,7 +22,8 @@ test("winning the buzz and losing it feel different, and only someone who tapped
 });
 
 test("right and wrong answers vibrate only the player who answered", () => {
-  const right = next({ current: { ...buzzedBy("a").current!, revealed: true } });
+  const right = next({ current: { ...buzzedBy("a").current!, revealed: true, rightBy: "a" } });
+  expect(vibesFor(buzzedBy("a"), next({ current: { ...buzzedBy("a").current!, revealed: true } }), "a")).toEqual([]);
   expect(vibesFor(buzzedBy("a"), right, "a")).toEqual(["right"]);
   expect(vibesFor(buzzedBy("a"), right, "b")).toEqual([]);
   const wrong = next({ penalty: { id: 3, playerId: "a", sips: 2 } });

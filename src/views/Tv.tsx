@@ -37,7 +37,11 @@ function useTvSound(state: RoomState | null, clock: { ms: number; paused: boolea
     prevMs.current = ms;
   }, [clock, state?.phase, live, volume]);
 
-  const enable = async () => setEnabled(await unlockAudio());
+  const enable = async () => {
+    const ok = await unlockAudio();
+    setEnabled(ok);
+    if (ok) { setMuted(false); store.set(MUTE_KEY, "0"); } // pressing Enable means they want sound
+  };
   const toggleMute = () => setMuted((m) => { store.set(MUTE_KEY, m ? "0" : "1"); return !m; });
   return { enabled, muted, enable, toggleMute, hostOff: !!state && !state.sound.on };
 }
@@ -75,6 +79,10 @@ export function Tv({ code }: { code: string }) {
     QRCode.toDataURL(joinUrl, { margin: 1, width: 360, color: { dark: "#2a160d", light: "#f4e3c3" } }).then(setQr).catch(() => setQr(""));
   }, [joinUrl]);
 
+  const soundButton = sound.enabled
+    ? <button className="hb" onClick={sound.toggleMute} aria-pressed={!sound.muted}>{sound.hostOff ? "Sound off (host)" : sound.muted ? "Sound off" : "Sound on"}</button>
+    : <button className="hb pri" onClick={sound.enable}>Enable sound</button>;
+
   if (error && !state) return <Message title="Can't show this room">{error}</Message>;
   if (!state) return <Message title="Loading the board…" />;
 
@@ -93,9 +101,7 @@ export function Tv({ code }: { code: string }) {
         <div className="topright">
           <ConnBadge status={status} />
           {!state.hostConnected && <span className="conn">Host is offline</span>}
-          {sound.enabled
-            ? <button className="hb" onClick={sound.toggleMute} aria-pressed={!sound.muted}>{sound.hostOff ? "Sound off (host)" : sound.muted ? "Sound off" : "Sound on"}</button>
-            : state.phase !== "lobby" && <button className="hb pri" onClick={sound.enable}>Enable sound</button>}
+          {state.phase !== "lobby" && soundButton}
           <button className="hb" onClick={fullscreen}>Full screen</button>
         </div>
       </header>
@@ -143,6 +149,7 @@ export function Tv({ code }: { code: string }) {
             <span className="badge">{key.points} points</span>
             <span className="badge s">{sipText(key.sips)} if wrong</span>
             <Clock clock={clock} />
+            {soundButton}
           </div>
           {q[3] ? <img className="qpic" src={q[3]} alt="Picture clue: is it a real photo or AI-generated?" /> : null}
           <p className={q[3] ? "qtext small" : "qtext"}>{q[0]}</p>

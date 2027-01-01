@@ -16,8 +16,8 @@ export function soundEvents(prev: RoomState | null, next: RoomState): SoundEvent
     out.push({ kind: "buzz", player: Math.max(0, next.players.findIndex((p) => p.id === b.buzzer)) });
   }
   if (next.penalty && next.penalty.id !== prev.penalty?.id) out.push({ kind: "wrong" });
-  // Judged right: the answer is revealed with the buzzer still set.
-  if (b && a && b.k === a.k && b.revealed && !a.revealed && b.buzzer) out.push({ kind: "right" });
+  // Only the host marking someone right counts, not a plain "show answer".
+  if (b && a && b.k === a.k && b.rightBy && !a.rightBy) out.push({ kind: "right" });
   if (next.phase === "playing" && prev.phase === "countdown") out.push({ kind: "start" });
   if (next.phase === "over" && prev.phase !== "over") out.push({ kind: "timeUp" });
   return out;

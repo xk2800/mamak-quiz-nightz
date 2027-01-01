@@ -237,7 +237,7 @@ export class Room {
 
   open(k: unknown): boolean {
     if (this.phase !== "playing" || this.paused || !parseKey(k)) return false;
-    this.current = { k: k as string, revealed: false, buzzOpen: true, buzzer: null, lockedOut: [] };
+    this.current = { k: k as string, revealed: false, buzzOpen: true, buzzer: null, lockedOut: [], rightBy: null };
     this.penalty = null;
     return true;
   }
@@ -278,6 +278,7 @@ export class Room {
     if (correct) {
       p.score += t.points;
       c.revealed = true;
+      c.rightBy = p.id;
       c.buzzOpen = false;
     } else {
       p.score -= t.points;

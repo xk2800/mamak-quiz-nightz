@@ -26,7 +26,7 @@ export function vibesFor(prev: RoomState | null, next: RoomState, me: string, ta
     if (b.buzzer === me) out.push("won");
     else if (now - tappedAt < 2000) out.push("beaten");
   }
-  if (b && a && b.k === a.k && b.revealed && !a.revealed && b.buzzer === me) out.push("right");
+  if (b && a && b.k === a.k && b.rightBy === me && a.rightBy !== me) out.push("right");
   if (next.penalty && next.penalty.id !== prev.penalty?.id && next.penalty.playerId === me) out.push("wrong");
   if (next.phase === "over" && prev.phase !== "over") out.push("timeUp");
   return out;

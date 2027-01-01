@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Hard, set 5. One array per category (seven), in board order, five questions each (200 to 1000).
+// Hard, set 5. One array per category (eight), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -189,6 +189,33 @@ const set: Question[][] = [
    "Who was Malaysia's first King?",
    "Tuanku Abdul Rahman",
    "Of Negeri Sembilan. His face is on every ringgit note."
+  ]
+ ],
+ [
+  [
+   "“Just reached KLIA2, the queue at immigration damn long. Tell mummy I'm ok” Real Malaysian or AI?",
+   "Real Malaysian",
+   "People still say KLIA2 though it's now KLIA Terminal 2. Real."
+  ],
+  [
+   "“Reminder: the Touch 'n Go card works on all LRT lines, MRT lines and for paying at every pasar malam stall.” Real Malaysian or AI?",
+   "AI",
+   "Pasar malam stalls take cash or QR, not a Touch 'n Go card. Confident overclaim."
+  ],
+  [
+   "“Happy Thaipusam, everyone! Wishing you a joyful celebration as devotees carry kavadi up the 272 steps at Batu Caves in Penang.” Real Malaysian or AI?",
+   "AI",
+   "The 272 steps are right, but Batu Caves is in Selangor, not Penang."
+  ],
+  [
+   "“Pasar pagi got fresh ikan kembung today, I buy for you also?” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Got fresh ikan kembung” and “I buy for you also?”. Real."
+  ],
+  [
+   "“Thanks for the ride! Next time I'll belanja you lunch, my treat.” Real Malaysian or AI?",
+   "AI",
+   "Belanja already means “my treat”. Saying both is a giveaway."
   ]
  ]
 ];

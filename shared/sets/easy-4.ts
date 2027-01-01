@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Easy, set 4. One array per category (seven), in board order, five questions each (200 to 1000).
+// Easy, set 4. One array per category (eight), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -189,6 +189,33 @@ const set: Question[][] = [
    "Besides Proton, what's Malaysia's other national carmaker?",
    "Perodua",
    "Makers of the Myvi and Axia."
+  ]
+ ],
+ [
+  [
+   "“Greetings, fellow Malaysians! Here are three reasons to love teh tarik: 1. It is pulled. 2. It is sweet. 3. It unites us all.” Real Malaysian or AI?",
+   "AI",
+   "A neat numbered list and “fellow Malaysians”. Chatbot style."
+  ],
+  [
+   "“Mak cik, the kuih yesterday sedap giler. Today got or not?” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Sedap giler” and “got or not?” are spot on."
+  ],
+  [
+   "“Paiseh guys, I kena OT tonight. You all go first, I try to catch up” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Paiseh”, “kena OT” and “you all”. Three languages in one line."
+  ],
+  [
+   "“Hi! I am a local Malaysian. I enjoy eating nasi lemak, roti canai and satay every single day lah.” Real Malaysian or AI?",
+   "AI",
+   "Real people don't announce they're Malaysian, and nobody eats all three daily."
+  ],
+  [
+   "“Water cut tomorrow whole day. Pls store water in pail. Air Selangor again” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Whole day”, “pail” and sighing at Air Selangor. Real."
   ]
  ]
 ];

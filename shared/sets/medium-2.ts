@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Medium, set 2. One array per category (seven), in board order, five questions each (200 to 1000).
+// Medium, set 2. One array per category (eight), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -189,6 +189,33 @@ const set: Question[][] = [
    "What is wayang kulit?",
    "Shadow puppet theatre",
    "Leather puppets are lit from behind a screen."
+  ]
+ ],
+ [
+  [
+   "“Tomorrow cuti or not? Got people say Agong birthday” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Cuti or not?” and “got people say”. Real."
+  ],
+  [
+   "“Just had the most amazing teh tarik at a hidden gem in Bukit Bintang — perfectly frothy, beautifully balanced, and only RM2! Highly recommend for anyone seeking an authentic experience.” Real Malaysian or AI?",
+   "AI",
+   "“Hidden gem”, three adjectives, an em-dash and an “authentic experience”."
+  ],
+  [
+   "“Alamak I left my IC at home. Can use driving licence or not?” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Alamak” and “can or not?”. Real panic."
+  ],
+  [
+   "“Meet at KLCC, the famous twin towers in Johor Bahru, at 7pm ya!” Real Malaysian or AI?",
+   "AI",
+   "KLCC is in Kuala Lumpur. A wrong local place is a classic AI slip."
+  ],
+  [
+   "“Selamat Hari Raya Aidilfitri! Enjoy the ang pao from your grandparents!” Real Malaysian or AI?",
+   "AI",
+   "Ang pao is for Chinese New Year. At Raya it's duit raya."
   ]
  ]
 ];

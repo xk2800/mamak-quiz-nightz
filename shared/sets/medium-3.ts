@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Medium, set 3. One array per category (seven), in board order, five questions each (200 to 1000).
+// Medium, set 3. One array per category (eight), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -189,6 +189,33 @@ const set: Question[][] = [
    "Azizulhasni Awang, the “Pocket Rocketman”, competes in which sport?",
    "Track cycling",
    "He won Olympic bronze in 2016 and silver in 2021."
+  ]
+ ],
+ [
+  [
+   "“Sorry late reply, was driving. Ya can, I pass you the keys tonight” Real Malaysian or AI?",
+   "Real Malaysian",
+   "Short, a bit clipped, “I pass you”. Real texting."
+  ],
+  [
+   "“As a Malaysian, I find the mamak culture truly fascinating. It's a place where people of all races come together over roti canai and teh tarik.” Real Malaysian or AI?",
+   "AI",
+   "“As a Malaysian” and an essay tone. Nobody finds their own mamak fascinating."
+  ],
+  [
+   "“This one ah, the ayam goreng must order, the rest so-so only. Parking susah, come early” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“This one ah”, “so-so only”, “parking susah”. Honest local review."
+  ],
+  [
+   "“Wei your Shopee parcel reach already, I put at the guard house” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Reach already” and “guard house”. Real."
+  ],
+  [
+   "“Just a reminder that the pasar malam happens every Saturday, so come down lah, it will be a very fun and exciting experience for the whole family lah!” Real Malaysian or AI?",
+   "AI",
+   "Advert wording with lah glued on. Real people just say “Saturday got pasar malam”."
   ]
  ]
 ];

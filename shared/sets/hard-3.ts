@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Hard, set 3. One array per category (seven), in board order, five questions each (200 to 1000).
+// Hard, set 3. One array per category (eight), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -189,6 +189,33 @@ const set: Question[][] = [
    "Who is Malaysia's longest-serving Prime Minister?",
    "Mahathir Mohamad",
    "He led the country for 22 years, from 1981 to 2003."
+  ]
+ ],
+ [
+  [
+   "“Sorry ah, my bad. I thought the meeting 3pm, rupanya 2pm” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Rupanya” in the middle of English. Real."
+  ],
+  [
+   "“I went to the pasar malam in Taman Tun, and the roti john was really good meh.” Real Malaysian or AI?",
+   "AI",
+   "“Meh” shows doubt. It can't end a statement of praise."
+  ],
+  [
+   "“Oi who took my Tupperware from the pantry fridge? The blue one. Just return, no questions asked” Real Malaysian or AI?",
+   "Real Malaysian",
+   "Every office pantry has had this message."
+  ],
+  [
+   "“Your kid so geng already ah, last time still so small. Time fly” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Geng”, “last time still so small” and “time fly”. Real."
+  ],
+  [
+   "“Drive safe balik kampung! Remember, in Malaysia we drive on the right side of the road, so stay alert lah.” Real Malaysian or AI?",
+   "AI",
+   "Malaysia drives on the left. A confident wrong fact."
   ]
  ]
 ];

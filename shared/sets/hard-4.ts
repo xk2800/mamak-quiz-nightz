@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Hard, set 4. One array per category (seven), in board order, five questions each (200 to 1000).
+// Hard, set 4. One array per category (eight), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -189,6 +189,33 @@ const set: Question[][] = [
    "Which family of “White Rajahs” ruled Sarawak for about a century?",
    "The Brooke family",
    "From 1841 until 1946."
+  ]
+ ],
+ [
+  [
+   "“The mamak near my house is open 24/7, which is great for late-night cravings. Their Milo dinosaur, a Milo drink topped with a mountain of Milo powder, is a must-try.” Real Malaysian or AI?",
+   "AI",
+   "It explains Milo dinosaur to people who already know. Written for outsiders."
+  ],
+  [
+   "“Wah this month electric bill so high. Must be because the aircond on whole night” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Aircond on whole night”. Real."
+  ],
+  [
+   "“Kids, don't forget your PT3 exams are next week, study hard!” Real Malaysian or AI?",
+   "AI",
+   "PT3 was scrapped in 2022, so nobody would say this now."
+  ],
+  [
+   "“Cannot find parking at all. I double park first, if kena block you all call me” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Double park first” and “kena block”. Real."
+  ],
+  [
+   "“Lepak at mamak after this? Ok ok but I need to balik before 12, tomorrow work” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Lepak” and “balik before 12”. Real."
   ]
  ]
 ];

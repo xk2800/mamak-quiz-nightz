@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Hard, set 2. One array per category (seven), in board order, five questions each (200 to 1000).
+// Hard, set 2. One array per category (eight), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -189,6 +189,33 @@ const set: Question[][] = [
    "Malaysia won its first Paralympic gold medals at which Games?",
    "Rio 2016",
    "Three golds, in athletics."
+  ]
+ ],
+ [
+  [
+   "“Wah, the rendang here is next level. Tender, flavourful, and not too spicy — just the way I like it. Definitely coming back!” Real Malaysian or AI?",
+   "AI",
+   "Starts local, then three tidy adjectives and an em-dash give it away."
+  ],
+  [
+   "“Tmr I WFH, so can collect the parcel. Just tell the abang leave at the door” Real Malaysian or AI?",
+   "Real Malaysian",
+   "Calling the delivery guy “abang”. Real."
+  ],
+  [
+   "“Sure, see you at the kopitiam later. I'll have my usual kopi-o kosong with extra condensed milk.” Real Malaysian or AI?",
+   "AI",
+   "Kopi-o kosong means black with no sugar. Condensed milk makes no sense."
+  ],
+  [
+   "“Don't simply simply sign. Read first, later kena trick” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Simply simply” means anyhow. Very Malaysian."
+  ],
+  [
+   "“Eh, tomorrow's public holiday right? Merdeka Day, 16 September! Going balik kampung?” Real Malaysian or AI?",
+   "AI",
+   "Merdeka is 31 August. 16 September is Malaysia Day."
   ]
  ]
 ];

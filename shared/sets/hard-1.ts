@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Hard, set 1. One array per category (seven), in board order, five questions each (200 to 1000).
+// Hard, set 1. One array per category (eight), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -189,6 +189,33 @@ const set: Question[][] = [
    "Which sport won Malaysia its first Olympic medal, at Barcelona 1992?",
    "Badminton",
    "A bronze for the men's doubles pair Razif and Jalani Sidek."
+  ]
+ ],
+ [
+  [
+   "“Ok noted. Later I check with the contractor then update you all” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Ok noted” and “update you all”. Standard work chat."
+  ],
+  [
+   "“Nasi kandar here damn power, banjir kuah some more. Whole plate with ayam, telur and sayur only RM3.50.” Real Malaysian or AI?",
+   "AI",
+   "The slang is right, but a plate like that costs well over RM10 now. Wrong price."
+  ],
+  [
+   "“Anyone know good mechanic around Kepong? My car aircond only blow hot air” Real Malaysian or AI?",
+   "Real Malaysian",
+   "Dropped articles and “aircond only blow hot air”. Real."
+  ],
+  [
+   "“Lah, I'm already here. Where are you?” Real Malaysian or AI?",
+   "AI",
+   "Lah comes after words, not at the start of a sentence."
+  ],
+  [
+   "“The cendol uncle at the corner raise price already, now RM4. Still worth it la” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Raise price already” and a realistic price. Real."
   ]
  ]
 ];

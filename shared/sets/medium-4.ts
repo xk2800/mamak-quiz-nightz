@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Medium, set 4. One array per category (seven), in board order, five questions each (200 to 1000).
+// Medium, set 4. One array per category (eight), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -189,6 +189,33 @@ const set: Question[][] = [
    "Pandelela Rinong won Olympic medals in which sport?",
    "Diving",
    "Bronze in 2012 and silver in 2016."
+  ]
+ ],
+ [
+  [
+   "“Can or not can? I am not sure leh, let me check first lah then I will revert back to you lah.” Real Malaysian or AI?",
+   "AI",
+   "Real people say “can or not”, not “can or not can”. Three particles is too many. (“Revert back” is real though.)"
+  ],
+  [
+   "“Kids' school open already, the jam at Jalan Klang Lama back to normal teruk” Real Malaysian or AI?",
+   "Real Malaysian",
+   "Complaining about school-term jam. Very real."
+  ],
+  [
+   "“Fun fact: Malaysia has 13 states and 3 federal territories, and each one has its own unique nasi lemak!” Real Malaysian or AI?",
+   "AI",
+   "The numbers are right, but the “own unique nasi lemak” bit is made up. Trivia-bot tone."
+  ],
+  [
+   "“Mamak downstairs close for Raya one week. Sad life” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Sad life” and the Raya shutdown. Real suffering."
+  ],
+  [
+   "“Bro your Grab driver call you 3 times already, he downstairs waiting” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Call you 3 times already”. Real."
   ]
  ]
 ];

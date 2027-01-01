@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Easy, set 1. One array per category (seven), in board order, five questions each (200 to 1000).
+// Easy, set 1. One array per category (eight), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -189,6 +189,33 @@ const set: Question[][] = [
    "Which Hindu festival is known as the festival of lights?",
    "Deepavali",
    "Homes are lit with oil lamps and decorated with kolam."
+  ]
+ ],
+ [
+  [
+   "“Bro where you? I reach mamak already. Order you teh o ais limau ok” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Reach already” and ordering for a friend without asking. Very normal."
+  ],
+  [
+   "“Good evening esteemed neighbours! Kindly be reminded lah that the rubbish collection lah is on Tuesday lah. Thank you lah!” Real Malaysian or AI?",
+   "AI",
+   "Too many lah, and a posh “esteemed” next to them. Nobody talks like that."
+  ],
+  [
+   "“Who last one left? Pls off the aircond and close the light, TNB bill damn high” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Off the aircond”, “close the light” and blaming TNB. Classic."
+  ],
+  [
+   "“Nasi lemak — Malaysia's beloved national dish — is a delightful symphony of coconut rice, sambal and anchovies.” Real Malaysian or AI?",
+   "AI",
+   "Em-dashes and a “delightful symphony” in a Google review. Chatbot writing."
+  ],
+  [
+   "“Lost cat!! Orange colour, very fat, name Oyen. Last seen near block C. Pls call if see. Got reward” Real Malaysian or AI?",
+   "Real Malaysian",
+   "Every orange cat is Oyen. “Got reward” seals it."
   ]
  ]
 ];

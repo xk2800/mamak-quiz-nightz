@@ -59,6 +59,10 @@ export const CATEGORY_INFO: { t: string; s: string }[] = [
  {
   "t": "Malaysia Boleh!",
   "s": "General knowledge, boss. Dust off your Sejarah notes."
+ },
+ {
+  "t": "AI or Not?",
+  "s": "A real Malaysian typed it, or a chatbot trying too hard lah?"
  }
 ];
 

@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Medium, set 1. One array per category (seven), in board order, five questions each (200 to 1000).
+// Medium, set 1. One array per category (eight), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -189,6 +189,33 @@ const set: Question[][] = [
    "Malaysia's motto “Bersekutu Bertambah Mutu” means what?",
    "Unity is strength",
    "It's on the national coat of arms."
+  ]
+ ],
+ [
+  [
+   "“Haha so true lah! Malaysians and our love for food, right? Nothing beats a hot plate of nasi lemak on a rainy day. What's your favourite?” Real Malaysian or AI?",
+   "AI",
+   "Generic and ends by asking for engagement. Bot reply energy."
+  ],
+  [
+   "“Eh don't anyhow park there, later kena saman. Park at the back lor” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Anyhow”, “kena saman” and a resigned “lor”. Real."
+  ],
+  [
+   "“That restaurant got halal cert or not? Bringing my Muslim colleagues” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Got halal cert or not?” is exactly how people ask."
+  ],
+  [
+   "“Sorry I can't make it meh, I have a prior commitment.” Real Malaysian or AI?",
+   "AI",
+   "“Meh” shows doubt in a question, like “cannot meh?”. It doesn't go on an apology."
+  ],
+  [
+   "“The kedai runcit uncle say parcel can leave with him. Very nice one” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Very nice one” uses “one” for emphasis. Real."
   ]
  ]
 ];

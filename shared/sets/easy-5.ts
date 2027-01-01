@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Easy, set 5. One array per category (seven), in board order, five questions each (200 to 1000).
+// Easy, set 5. One array per category (eight), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -189,6 +189,33 @@ const set: Question[][] = [
    "What colour are the crescent and star on the Malaysian flag?",
    "Yellow",
    "Yellow is the royal colour."
+  ]
+ ],
+ [
+  [
+   "“Wah your new car so steady. Belanja makan la!” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Steady” as praise and asking for a treat. Very Malaysian."
+  ],
+  [
+   "“The durian, often called the King of Fruits, is a fascinating and polarising fruit that many Malaysians cherish. Would you like to try some this weekend?” Real Malaysian or AI?",
+   "AI",
+   "Reads like an encyclopedia, then ends with a helpful question."
+  ],
+  [
+   "“Let's jalan-jalan to the pasar malam and enjoy some yummy Malaysian delicacies like nasi lemak, roti canai, satay and cendol, lah!” Real Malaysian or AI?",
+   "AI",
+   "Lists every famous food at once and puts lah after a comma. Too much."
+  ],
+  [
+   "“Can help me on the fan? Hot gila here” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“On the fan” and “hot gila”. Real."
+  ],
+  [
+   "“Please be informed that I have successfully arrived at the mamak restaurant — kindly proceed at your earliest convenience.” Real Malaysian or AI?",
+   "AI",
+   "Office-memo English and an em-dash just to say “I reach already”."
   ]
  ]
 ];

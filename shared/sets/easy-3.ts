@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Easy, set 3. One array per category (seven), in board order, five questions each (200 to 1000).
+// Easy, set 3. One array per category (eight), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -189,6 +189,33 @@ const set: Question[][] = [
    "The Thomas Cup is a world team championship for which sport?",
    "Badminton",
    "It's for men's teams. The Uber Cup is for women's teams."
+  ]
+ ],
+ [
+  [
+   "“Aiyo jam teruk gila at Federal, I late 20 min. Start first don't wait me” Real Malaysian or AI?",
+   "Real Malaysian",
+   "Mixing BM and English, “start first don't wait me”. Real."
+  ],
+  [
+   "“Malaysia is a melting pot of cultures, and our group chat is no different! Let's celebrate our diversity by meeting at the mamak at 9 PM.” Real Malaysian or AI?",
+   "AI",
+   "Sounds like a tourism ad. Nobody celebrates diversity to book a mamak table."
+  ],
+  [
+   "“Eh the chicken rice shop near office close already ah? Yesterday I go no one there” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Close already ah?” with a trailing question particle. Real."
+  ],
+  [
+   "“Dear friends, I will be late because the traffic on the Jalan is very jammed lah.” Real Malaysian or AI?",
+   "AI",
+   "“The Jalan” treats jalan like a place name. Real people just say jam."
+  ],
+  [
+   "“Who want tapau? I going Old Town now. Last call ah” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Tapau” and “last call ah”. Every office has this person."
   ]
  ]
 ];

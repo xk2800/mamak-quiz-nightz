@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Easy, set 2. One array per category (seven), in board order, five questions each (200 to 1000).
+// Easy, set 2. One array per category (eight), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -189,6 +189,33 @@ const set: Question[][] = [
    "What is silat?",
    "A traditional Malay martial art",
    "Silat has been performed for centuries, including at weddings."
+  ]
+ ],
+ [
+  [
+   "“Hello everyone! Just a friendly reminder that tomorrow's futsal match will commence promptly at 8:00 PM. Please ensure you arrive on time. Warm regards.” Real Malaysian or AI?",
+   "AI",
+   "A friends' futsal group never says “commence promptly” or “warm regards”."
+  ],
+  [
+   "“Cannot la tonight, my mother ask me go pasar malam with her. Next week can?” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Cannot la” and “next week can?” are how people actually text."
+  ],
+  [
+   "“Wah this roti canai so good lah, only RM28 per piece, very worth it lah!” Real Malaysian or AI?",
+   "AI",
+   "Roti canai costs a couple of ringgit, not RM28. Wrong price plus lah overload."
+  ],
+  [
+   "“Boss, one roti kosong, one telur, bungkus. Kuah campur ah” Real Malaysian or AI?",
+   "Real Malaysian",
+   "Calling the waiter “boss” and asking for mixed curry. Real order."
+  ],
+  [
+   "“Selamat pagi! May your day be as vibrant as a Malaysian pasar malam, filled with the aroma of satay and the laughter of friends!” Real Malaysian or AI?",
+   "AI",
+   "Flowery, greeting-card style. Real good-morning messages are a picture of flowers."
   ]
  ]
 ];

@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Medium, set 5. One array per category (seven), in board order, five questions each (200 to 1000).
+// Medium, set 5. One array per category (eight), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -189,6 +189,33 @@ const set: Question[][] = [
    "Which animals hold up the shield on Malaysia's coat of arms?",
    "Two tigers",
    "One on each side."
+  ]
+ ],
+ [
+  [
+   "“The staff were incredibly friendly, the roti canai was crispy yet fluffy, and the ambience perfectly captured the spirit of Malaysia. 5/5 would recommend!” Real Malaysian or AI?",
+   "AI",
+   "Tidy and balanced, praise for “the spirit of Malaysia”. Too polished for a mamak review."
+  ],
+  [
+   "“Tonight dinner what? Don't say anything also can ah” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Dinner what?” and “anything also can”. The eternal question."
+  ],
+  [
+   "“Traffic update: The Penang Bridge is currently experiencing heavy congestion. Motorists are advised to use the Second Penang Bridge lah.” Real Malaysian or AI?",
+   "AI",
+   "News-report English with one lah stuck on the end."
+  ],
+  [
+   "“My mother-in-law sure merajuk if we don't balik kampung this Raya” Real Malaysian or AI?",
+   "Real Malaysian",
+   "“Sure merajuk” and “balik kampung”. Real."
+  ],
+  [
+   "“Bro, I am currently on the way. I will arrive in approximately 15 minutes. OTW!” Real Malaysian or AI?",
+   "AI",
+   "Full formal sentences, then “OTW” tacked on. Real: “otw, 15 min”."
   ]
  ]
 ];

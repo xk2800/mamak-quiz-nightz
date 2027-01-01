@@ -45,21 +45,22 @@ export function Host({ code }: { code: string }) {
   useEffect(() => {
     if (!rightKey) { setAutoLeft(null); return; }
     setAutoLeft(AUTO_BACK_SECS);
-    const iv = setInterval(() => setAutoLeft((n) => (n === null ? null : n - 1)), 1000);
+    const iv = setInterval(() => setAutoLeft((n) => (n === null ? null : Math.max(0, n - 1))), 1000);
     return () => clearInterval(iv);
   }, [rightKey]);
   useEffect(() => {
-    if (autoLeft === 0 && rightKey) { setAutoLeft(null); send({ t: "close", used: true }); }
-  }, [autoLeft, rightKey, send]);
+    // If the connection is down, wait at zero and go back once it returns.
+    if (autoLeft === 0 && rightKey && status === "online") { setAutoLeft(null); send({ t: "close", used: true }); }
+  }, [autoLeft, rightKey, send, status]);
   // Keyboard shortcuts. Hooks must run on every render, so this sits above the early returns.
   const live = state?.current ?? null;
   useHostKeys({
-    r: () => { if (live?.buzzer) send({ t: "judge", correct: true }); },
-    w: () => { if (live?.buzzer) send({ t: "judge", correct: false }); },
+    r: () => { if (live?.buzzer && !live.rightBy && !live.revealed) send({ t: "judge", correct: true }); },
+    w: () => { if (live?.buzzer && !live.rightBy && !live.revealed) send({ t: "judge", correct: false }); },
     Space: () => { if (live && !live.revealed) send({ t: "reveal" }); },
     a: () => setPeek((x) => !x),
     Enter: () => { if (live) send({ t: "close", used: true }); },
-    u: () => { if (state?.lastJudge) send({ t: "undo" }); },
+    u: () => { if (state?.lastJudge) { setAutoLeft(null); send({ t: "undo" }); } },
   });
 
   if (!token) return <Message title="This room belongs to another device">Only the laptop that made room {code} can host it. <a href="/">Start a new game</a>.</Message>;
@@ -76,7 +77,7 @@ export function Host({ code }: { code: string }) {
   const undoBar = state.lastJudge && (
     <div className="undobar">
       <span><b>{name(state.lastJudge.playerId)}</b> marked {state.lastJudge.correct ? `Right (+${state.lastJudge.points})` : `Wrong (−${state.lastJudge.points}, ${sipText(state.lastJudge.sips)})`}</span>
-      <button className="hb small" onClick={() => send({ t: "undo" })}>Undo</button>
+      <button className="hb small" onClick={() => { setAutoLeft(null); send({ t: "undo" }); }}>Undo</button>
     </div>
   );
 
@@ -125,7 +126,7 @@ export function Host({ code }: { code: string }) {
             {q[3] ? <img className="hpic" src={q[3]} alt="Picture clue" /> : null}
             <p className="hq">{q[0]}</p>
             {peek || cur.revealed ? (
-              <button className="peek open" onClick={() => setPeek(false)} aria-label="Cover the answer">Answer: <b>{q[1]}</b> <span>{q[2]}</span></button>
+              <button className="peek open" onClick={() => setPeek(false)} title="Tap to cover the answer">Answer: <b>{q[1]}</b> <span>{q[2]}</span></button>
             ) : (
               <button className="peek" onClick={() => setPeek(true)}>Tap to peek at the answer (A). Only your screen shows it.</button>
             )}

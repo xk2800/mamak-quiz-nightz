@@ -42,3 +42,8 @@ test("putting a buzz back with Undo plays no buzz sound", () => {
   const undone = next({ current: { ...base.current!, buzzOpen: false, buzzer: "a" }, undone: 1 });
   expect(soundEvents(afterWrong, undone)).toEqual([]);
 });
+
+test("time's up still plays when an undo happened in the same update", () => {
+  const undoneAndOver = next({ phase: "over", current: null, undone: 1 });
+  expect(soundEvents(base, undoneAndOver)).toEqual([{ kind: "timeUp" }]);
+});

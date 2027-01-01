@@ -188,7 +188,7 @@ kbd{font:600 12px/1 ui-monospace,monospace;background:rgba(0,0,0,.25);border-rad
 .pl .more:hover,.pl .more[aria-expanded="true"]{background:#5a3322;color:var(--ink)}
 .pl .row button.arm{background:var(--yel);color:#3a1c0c}
 .joined{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
-.joined li{background:var(--c);color:#fff;border-radius:999px;padding:8px 18px;font:700 clamp(18px,2vw,32px)/1.1 Rubik,sans-serif;animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+.joined li{background:var(--c);color:#2a160d;border-radius:999px;padding:8px 18px;font:700 clamp(18px,2vw,32px)/1.1 Rubik,sans-serif;animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
 .tvscores .pl.lead{box-shadow:0 0 0 3px var(--yel)}
 .leadtag{background:var(--yel);color:#3a1c0c;border-radius:999px;padding:2px 10px;font-size:clamp(12px,1.1vw,18px);font-weight:700}
 .standing{margin:0;text-align:center;font-weight:700;color:var(--yel);font-size:18px}

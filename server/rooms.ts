@@ -313,7 +313,7 @@ export class Room {
   /** Judge the player who buzzed. Right: points and reveal. Wrong: lose points, drink, others may buzz. */
   judge(correct: boolean): boolean {
     const c = this.current, t = this.tile();
-    if (!c || !t || !c.buzzer) return false;
+    if (!c || !t || !c.buzzer || c.rightBy || c.revealed) return false; // already judged
     const p = this.player(c.buzzer);
     if (!p) return false;
     this.lastJudge = {
@@ -346,9 +346,9 @@ export class Room {
     if (!p) return false;
     p.score += j.correct ? -j.points : j.points;
     p.sips = Math.max(0, p.sips - j.sips);
-    this.current = { ...j.before.current, lockedOut: [...j.before.current.lockedOut] };
+    const here = new Set(this.players.map((x) => x.id));
+    this.current = { ...j.before.current, lockedOut: j.before.current.lockedOut.filter((id) => here.has(id)) };
     this.used = { ...j.before.used };
-    delete this.used[this.current.k];
     this.penalty = null;
     this.undoneCount++;
     return true;

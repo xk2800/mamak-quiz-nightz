@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Easy, set 5. One array per category, in board order, five questions each (200 to 1000).
+// Easy, set 5. One array per category (seven), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -162,6 +162,33 @@ const set: Question[][] = [
    "What's the Kad OKU for?",
    "People with disabilities",
    "OKU means Orang Kurang Upaya."
+  ]
+ ],
+ [
+  [
+   "Mooncakes are eaten during which festival?",
+   "The Mid-Autumn Festival",
+   "Also known as the Mooncake or Lantern Festival."
+  ],
+  [
+   "Chap Goh Mei is which night of Chinese New Year?",
+   "The 15th night",
+   "The last night of the celebrations."
+  ],
+  [
+   "Wesak Day is celebrated by which community?",
+   "Buddhists",
+   "It marks the birth, enlightenment and passing of the Buddha."
+  ],
+  [
+   "Which plug type do Malaysian sockets use?",
+   "Type G, the three-pin plug",
+   "The same as in the UK and Singapore."
+  ],
+  [
+   "What colour are the crescent and star on the Malaysian flag?",
+   "Yellow",
+   "Yellow is the royal colour."
   ]
  ]
 ];

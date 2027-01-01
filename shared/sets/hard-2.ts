@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Hard, set 2. One array per category, in board order, five questions each (200 to 1000).
+// Hard, set 2. One array per category (seven), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -162,6 +162,33 @@ const set: Question[][] = [
    "Under the Employment Act, how many days of annual leave do you get after five years with one employer?",
    "16 days",
    "8 days under two years and 12 days from two to five years."
+  ]
+ ],
+ [
+  [
+   "In a state with a sultan, what's the head of the state government called?",
+   "Menteri Besar",
+   "In the other states it's the Ketua Menteri, or chief minister."
+  ],
+  [
+   "Since 2022, what's the head of Sarawak's government called?",
+   "Premier",
+   "The title was changed from Chief Minister."
+  ],
+  [
+   "Mak Yong, a dance drama recognised by UNESCO, comes from which state?",
+   "Kelantan",
+   "It mixes dance, song, acting and music."
+  ],
+  [
+   "In which year did Malaysians first reach the top of Mount Everest?",
+   "1997",
+   "M. Magendran and N. Mohanadas reached the summit in May 1997."
+  ],
+  [
+   "Malaysia won its first Paralympic gold medals at which Games?",
+   "Rio 2016",
+   "Three golds, in athletics."
   ]
  ]
 ];

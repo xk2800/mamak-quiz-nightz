@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Easy, set 1. One array per category, in board order, five questions each (200 to 1000).
+// Easy, set 1. One array per category (seven), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -162,6 +162,33 @@ const set: Question[][] = [
    "On your MyKad number, what do the first six digits show?",
    "Your date of birth",
    "Year, month, day, as YYMMDD."
+  ]
+ ],
+ [
+  [
+   "Who was Malaysia's first Prime Minister?",
+   "Tunku Abdul Rahman",
+   "Known as Bapa Kemerdekaan, the Father of Independence."
+  ],
+  [
+   "What's the name of Malaysia's national anthem?",
+   "Negaraku",
+   "Means “my country”."
+  ],
+  [
+   "What's Malaysia's national language?",
+   "Malay (Bahasa Melayu)",
+   "English is widely used too."
+  ],
+  [
+   "Which festival marks the end of Ramadan?",
+   "Hari Raya Aidilfitri",
+   "Time for ketupat, rendang and open houses."
+  ],
+  [
+   "Which Hindu festival is known as the festival of lights?",
+   "Deepavali",
+   "Homes are lit with oil lamps and decorated with kolam."
   ]
  ]
 ];

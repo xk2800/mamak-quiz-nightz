@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Hard, set 1. One array per category, in board order, five questions each (200 to 1000).
+// Hard, set 1. One array per category (seven), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -162,6 +162,33 @@ const set: Question[][] = [
    "What's the name of Malaysia's demerit point system for driving offences?",
    "KEJARA",
    "Rack up 20 points and a P licence gets suspended."
+  ]
+ ],
+ [
+  [
+   "Tugu Negara, the National Monument, was sculpted by the same artist as which US war memorial?",
+   "The Iwo Jima memorial",
+   "Sculptor Felix de Weldon made both."
+  ],
+  [
+   "In which year did the Dutch take Melaka from the Portuguese?",
+   "1641",
+   "The British took over later, in 1824."
+  ],
+  [
+   "In which year was the Malaysian flag officially named the Jalur Gemilang?",
+   "1997",
+   "It was unveiled on 31 August 1997."
+  ],
+  [
+   "How many members sit in the Dewan Negara, the Senate?",
+   "70",
+   "26 are elected by state assemblies and 44 are appointed."
+  ],
+  [
+   "Which sport won Malaysia its first Olympic medal, at Barcelona 1992?",
+   "Badminton",
+   "A bronze for the men's doubles pair Razif and Jalani Sidek."
   ]
  ]
 ];

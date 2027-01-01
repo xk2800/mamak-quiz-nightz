@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Easy, set 2. One array per category, in board order, five questions each (200 to 1000).
+// Easy, set 2. One array per category (seven), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -162,6 +162,33 @@ const set: Question[][] = [
    "How many digits are in a Malaysian postcode?",
    "5",
    "Like 50000 for central KL."
+  ]
+ ],
+ [
+  [
+   "On 31 August 1957, how many times did Tunku Abdul Rahman shout “Merdeka!”?",
+   "7",
+   "At Stadium Merdeka in Kuala Lumpur."
+  ],
+  [
+   "What's the official title of Malaysia's King?",
+   "Yang di-Pertuan Agong",
+   "Often just called the Agong."
+  ],
+  [
+   "Gawai is a harvest festival celebrated mainly in which state?",
+   "Sarawak",
+   "Celebrated by the Dayak communities on 1 June."
+  ],
+  [
+   "A traditional sepak takraw ball is woven from what?",
+   "Rattan",
+   "Most balls today are synthetic, but the shape is the same."
+  ],
+  [
+   "What is silat?",
+   "A traditional Malay martial art",
+   "Silat has been performed for centuries, including at weddings."
   ]
  ]
 ];

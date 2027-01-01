@@ -13,7 +13,7 @@ const sipText = (n: number) => `${n} sip${n === 1 ? "" : "s"}`;
 export function Board({ level, set, used, onPick }: Props) {
   const CATEGORIES = boardOf(level, set);
   return (
-    <div className="board" aria-label="Question board">
+    <div className="board" aria-label="Question board" style={{ "--cols": CATEGORIES.length } as React.CSSProperties}>
       {CATEGORIES.map((c) => (
         <div className="cat" key={c.t}>
           <b>{c.t}</b>

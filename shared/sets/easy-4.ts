@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Easy, set 4. One array per category, in board order, five questions each (200 to 1000).
+// Easy, set 4. One array per category (seven), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -162,6 +162,33 @@ const set: Question[][] = [
    "What's the minimum retirement age for private sector workers?",
    "60",
    "Set by law in 2012."
+  ]
+ ],
+ [
+  [
+   "Which Malaysian actress won the Oscar for Best Actress in 2023?",
+   "Michelle Yeoh",
+   "For Everything Everywhere All at Once."
+  ],
+  [
+   "P. Ramlee was a Malaysian legend famous as what?",
+   "An actor, singer and film director",
+   "His films are still shown on TV every Hari Raya."
+  ],
+  [
+   "Which Malaysian cartoonist drew “Kampung Boy”?",
+   "Lat",
+   "His cartoons about kampung life are loved across generations."
+  ],
+  [
+   "Which Malaysian airline's slogan is “Now everyone can fly”?",
+   "AirAsia",
+   "The low-cost airline that made flying cheap."
+  ],
+  [
+   "Besides Proton, what's Malaysia's other national carmaker?",
+   "Perodua",
+   "Makers of the Myvi and Axia."
   ]
  ]
 ];

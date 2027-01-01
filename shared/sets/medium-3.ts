@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Medium, set 3. One array per category, in board order, five questions each (200 to 1000).
+// Medium, set 3. One array per category (seven), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -162,6 +162,33 @@ const set: Question[][] = [
    "Which agency inspects vehicles for roadworthiness and ownership transfers?",
    "Puspakom",
    "The queue is part of the experience."
+  ]
+ ],
+ [
+  [
+   "Who is the legendary warrior of the Melaka Sultanate?",
+   "Hang Tuah",
+   "Famous for the saying “Takkan Melayu hilang di dunia”."
+  ],
+  [
+   "Who built the A Famosa fort in Melaka?",
+   "The Portuguese",
+   "Built after they captured Melaka in 1511. Only a gate survives."
+  ],
+  [
+   "The Malayan Emergency lasted from 1948 to which year?",
+   "1960",
+   "A long conflict with communist insurgents."
+  ],
+  [
+   "What does “Jalur Gemilang” mean in English?",
+   "Stripes of Glory",
+   "The name of the Malaysian flag."
+  ],
+  [
+   "Azizulhasni Awang, the “Pocket Rocketman”, competes in which sport?",
+   "Track cycling",
+   "He won Olympic bronze in 2016 and silver in 2021."
   ]
  ]
 ];

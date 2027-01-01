@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Medium, set 5. One array per category, in board order, five questions each (200 to 1000).
+// Medium, set 5. One array per category (seven), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -162,6 +162,33 @@ const set: Question[][] = [
    "Who can witness a statutory declaration?",
    "A Commissioner for Oaths",
    "Pesuruhjaya Sumpah, often found near the courts."
+  ]
+ ],
+ [
+  [
+   "Hari Raya Haji is also called what?",
+   "Hari Raya Aidiladha",
+   "The festival of sacrifice."
+  ],
+  [
+   "Pongal is a harvest festival celebrated mainly by which community?",
+   "The Tamil community",
+   "Named after a sweet rice dish boiled until it overflows."
+  ],
+  [
+   "What's the name of Malaysia's first astronaut?",
+   "Sheikh Muszaphar Shukor",
+   "He flew to the International Space Station in 2007."
+  ],
+  [
+   "Jimmy Choo, the Malaysian-born designer, is famous for what?",
+   "Shoes",
+   "He was born in Penang."
+  ],
+  [
+   "Which animals hold up the shield on Malaysia's coat of arms?",
+   "Two tigers",
+   "One on each side."
   ]
  ]
 ];

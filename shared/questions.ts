@@ -1,4 +1,4 @@
-// Question sets: 5 per difficulty level, 30 questions each, same six categories, tiers and sips.
+// Question sets: 5 per difficulty level, 35 questions each, same seven categories, tiers and sips.
 // Each set lives in its own file under shared/sets/ so it's easy to add more.
 // Answers were checked in December 2026 and January 2027.
 // Ringgit Rollercoaster prices are approximate and dated; the fake headlines are made up.
@@ -55,6 +55,10 @@ export const CATEGORY_INFO: { t: string; s: string }[] = [
  {
   "t": "Kena Bagi Chop",
   "s": "Adulting. Bring your IC and 3 photocopies."
+ },
+ {
+  "t": "Malaysia Boleh!",
+  "s": "General knowledge, boss. Dust off your Sejarah notes."
  }
 ];
 
@@ -64,7 +68,7 @@ const RAW: Record<Level, Question[][][]> = {
   hard: [hard1, hard2, hard3, hard4, hard5],
 };
 
-/** QUESTIONS[level][setIndex] is a full board of six categories. */
+/** QUESTIONS[level][setIndex] is a full board of seven categories. */
 export const QUESTIONS: Record<Level, Category[][]> = Object.fromEntries(
   LEVELS.map((l) => [l, RAW[l].map((set) => CATEGORY_INFO.map((c, ci) => ({ ...c, q: set[ci] })))]),
 ) as Record<Level, Category[][]>;

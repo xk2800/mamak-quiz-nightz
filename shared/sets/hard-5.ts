@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Hard, set 5. One array per category, in board order, five questions each (200 to 1000).
+// Hard, set 5. One array per category (seven), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -162,6 +162,33 @@ const set: Question[][] = [
    "What does MARA stand for?",
    "Majlis Amanah Rakyat",
    "Known for its colleges and study loans."
+  ]
+ ],
+ [
+  [
+   "Which 1824 treaty split the Malay world between the British and the Dutch?",
+   "The Anglo-Dutch Treaty",
+   "It's why Malaysia and Indonesia took different paths."
+  ],
+  [
+   "The 1874 Pangkor Treaty brought a British Resident to which state?",
+   "Perak",
+   "The start of British control in the Malay states."
+  ],
+  [
+   "Which short-lived 1946 union was replaced by the Federation of Malaya in 1948?",
+   "The Malayan Union",
+   "It was widely opposed and lasted about two years."
+  ],
+  [
+   "What did the Reid Commission draft in the 1950s?",
+   "Malaya's constitution",
+   "For independence in 1957."
+  ],
+  [
+   "Who was Malaysia's first King?",
+   "Tuanku Abdul Rahman",
+   "Of Negeri Sembilan. His face is on every ringgit note."
   ]
  ]
 ];

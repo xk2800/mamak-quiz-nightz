@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Medium, set 2. One array per category, in board order, five questions each (200 to 1000).
+// Medium, set 2. One array per category (seven), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -162,6 +162,33 @@ const set: Question[][] = [
    "Before you can renew your road tax, what must you have?",
    "Valid motor insurance",
    "At least third-party cover."
+  ]
+ ],
+ [
+  [
+   "Kaamatan is a harvest festival celebrated mainly in which state?",
+   "Sabah",
+   "Celebrated by the Kadazan-Dusun communities at the end of May."
+  ],
+  [
+   "During Thaipusam, what do many devotees carry?",
+   "A kavadi",
+   "An ornate frame carried as an offering, often up to Batu Caves."
+  ],
+  [
+   "Which raw fish salad is tossed high for good luck at Chinese New Year?",
+   "Yee sang",
+   "The higher you toss, the better your luck, they say."
+  ],
+  [
+   "What is a keris?",
+   "A traditional dagger",
+   "Famous for its wavy blade."
+  ],
+  [
+   "What is wayang kulit?",
+   "Shadow puppet theatre",
+   "Leather puppets are lit from behind a screen."
   ]
  ]
 ];

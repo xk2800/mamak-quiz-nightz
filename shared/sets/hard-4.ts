@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Hard, set 4. One array per category, in board order, five questions each (200 to 1000).
+// Hard, set 4. One array per category (seven), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -162,6 +162,33 @@ const set: Question[][] = [
    "What does KDN stand for?",
    "Kementerian Dalam Negeri",
    "The Home Ministry, in charge of immigration and police."
+  ]
+ ],
+ [
+  [
+   "What does DUN stand for?",
+   "Dewan Undangan Negeri",
+   "The State Legislative Assembly."
+  ],
+  [
+   "The zapin dance was influenced by which culture?",
+   "Arab",
+   "Brought by Arab traders and popular in Johor."
+  ],
+  [
+   "Who designed the Malaysian flag in 1949?",
+   "Mohamed Hamzah",
+   "An architect who won a national design competition."
+  ],
+  [
+   "What's the Prime Minister's official residence called?",
+   "Seri Perdana",
+   "In Putrajaya."
+  ],
+  [
+   "Which family of “White Rajahs” ruled Sarawak for about a century?",
+   "The Brooke family",
+   "From 1841 until 1946."
   ]
  ]
 ];

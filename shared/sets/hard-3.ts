@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Hard, set 3. One array per category, in board order, five questions each (200 to 1000).
+// Hard, set 3. One array per category (seven), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -162,6 +162,33 @@ const set: Question[][] = [
    "What's MyDigital ID?",
    "Malaysia's national digital identity",
    "One login for government services online."
+  ]
+ ],
+ [
+  [
+   "What's the title of the ruler of Negeri Sembilan?",
+   "Yang di-Pertuan Besar",
+   "Chosen by the state's four ruling chiefs."
+  ],
+  [
+   "The tune of Negaraku came from which state's anthem?",
+   "Perak's",
+   "The Perak state anthem, Allah Lanjutkan Usia Sultan."
+  ],
+  [
+   "In which year was Petronas founded?",
+   "1974",
+   "It owns the Twin Towers, among much else."
+  ],
+  [
+   "Dikir barat, a group singing performance, comes from which state?",
+   "Kelantan",
+   "Teams sing and clap in call-and-response style."
+  ],
+  [
+   "Who is Malaysia's longest-serving Prime Minister?",
+   "Mahathir Mohamad",
+   "He led the country for 22 years, from 1981 to 2003."
   ]
  ]
 ];

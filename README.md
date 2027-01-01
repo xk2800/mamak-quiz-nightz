@@ -2,7 +2,7 @@
 
 A Malaysian party quiz game with live rooms. The host runs the game from a laptop, the board goes on the TV, and everyone buzzes in from their own phone.
 
-Six cheeky categories, three difficulty levels, five question sets per level (450 questions, 30 per board, 200 to 1000 points), and a sip count on every tile if you're playing it as a drinking game.
+Seven cheeky categories, three difficulty levels, five question sets per level (525 questions, 35 per board, 200 to 1000 points), and a sip count on every tile if you're playing it as a drinking game.
 
 ## How to play
 
@@ -39,8 +39,9 @@ Avoid mirroring your whole screen, including iPhone or iPad Screen Mirroring: th
 - **Ringgit Rollercoaster:** what things cost in 2000 vs now
 - **Git Push --Force:** tech and coding trivia
 - **Kena Bagi Chop:** government office and adulting questions
+- **Malaysia Boleh!:** general knowledge about Malaysia: history, festivals, culture and famous Malaysians
 
-Prices in Ringgit Rollercoaster are rough and were checked in late December 2026. The fake headlines in Scam or Legit? were made up for the game. Each board lives in its own file under `shared/sets/` (for example `medium-3.ts`), with the same categories, point tiers and sips everywhere. To add a set, add a file and list it in `shared/questions.ts`. The tests check that every set is complete and that no question repeats.
+Prices in Ringgit Rollercoaster are rough and were checked in late December 2026. The fake headlines in Scam or Legit? were made up for the game. Each board lives in its own file under `shared/sets/` (for example `medium-3.ts`), with the same seven categories, point tiers and sips everywhere. To add a set, add a file and list it in `shared/questions.ts`. The tests check that every set is complete and that no question repeats.
 
 ## Local development
 

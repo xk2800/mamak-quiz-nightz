@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Medium, set 4. One array per category, in board order, five questions each (200 to 1000).
+// Medium, set 4. One array per category (seven), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -162,6 +162,33 @@ const set: Question[][] = [
    "What's a “saman ekor”?",
    "A fine sent to you later, not handed over on the spot",
    "Often from a camera or an old offence."
+  ]
+ ],
+ [
+  [
+   "Which four states have a governor instead of a sultan or raja?",
+   "Penang, Melaka, Sabah and Sarawak",
+   "The governor's title is Yang di-Pertua Negeri."
+  ],
+  [
+   "What's the title of the ruler of Perlis?",
+   "Raja",
+   "Perlis is the only state whose ruler is called Raja."
+  ],
+  [
+   "What is Tunku Abdul Rahman known as?",
+   "Bapa Kemerdekaan, the Father of Independence",
+   "He led Malaya to independence in 1957."
+  ],
+  [
+   "Roughly how many people live in Malaysia?",
+   "About 34 million",
+   "That's the latest official estimate."
+  ],
+  [
+   "Pandelela Rinong won Olympic medals in which sport?",
+   "Diving",
+   "Bronze in 2012 and silver in 2016."
   ]
  ]
 ];

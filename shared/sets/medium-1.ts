@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Medium, set 1. One array per category, in board order, five questions each (200 to 1000).
+// Medium, set 1. One array per category (seven), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -162,6 +162,33 @@ const set: Question[][] = [
    "What does SPR stand for, and what's the voting age now?",
    "Suruhanjaya Pilihan Raya; 18",
    "The Election Commission. Undi18 lowered the voting age and added automatic voter registration from December 2021."
+  ]
+ ],
+ [
+  [
+   "How many Malaysian states have hereditary royal rulers?",
+   "9",
+   "The other four states have a governor."
+  ],
+  [
+   "Who founded the Melaka Sultanate around 1400?",
+   "Parameswara",
+   "A prince from Sumatra who settled at Melaka."
+  ],
+  [
+   "In which year did the Portuguese capture Melaka?",
+   "1511",
+   "Led by Afonso de Albuquerque."
+  ],
+  [
+   "What does Petronas stand for?",
+   "Petroliam Nasional Berhad",
+   "Malaysia's national oil and gas company."
+  ],
+  [
+   "Malaysia's motto “Bersekutu Bertambah Mutu” means what?",
+   "Unity is strength",
+   "It's on the national coat of arms."
   ]
  ]
 ];

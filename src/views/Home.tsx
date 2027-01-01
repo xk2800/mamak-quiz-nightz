@@ -44,7 +44,7 @@ export function Home() {
   return (
     <main className="home">
       <h1>Mamak Quiz Night</h1>
-      <p className="lede">Six cheeky Malaysian categories, phone buzzers and a board on the TV. Get it wrong and you take a sip of your drink.</p>
+      <p className="lede">Seven cheeky Malaysian categories, phone buzzers and a board on the TV. Get it wrong and you take a sip of your drink.</p>
       <div className="homegrid">
         <section className="card">
           <h2>Hosting?</h2>

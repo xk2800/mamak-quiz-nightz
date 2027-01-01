@@ -1,6 +1,6 @@
 import type { Question } from "../questions";
 
-// Easy, set 3. One array per category, in board order, five questions each (200 to 1000).
+// Easy, set 3. One array per category (seven), in board order, five questions each (200 to 1000).
 const set: Question[][] = [
  [
   [
@@ -162,6 +162,33 @@ const set: Question[][] = [
    "What does SOCSO protect workers against?",
    "Work injuries and disability",
    "SOCSO is PERKESO in Malay."
+  ]
+ ],
+ [
+  [
+   "Batik designs are made by blocking out dye with what?",
+   "Wax",
+   "Hot wax is drawn on with a canting or stamped on with a block."
+  ],
+  [
+   "Ketupat is rice cooked in a pouch woven from what?",
+   "Palm leaves",
+   "Usually young coconut leaves."
+  ],
+  [
+   "Lemang is glutinous rice cooked inside what?",
+   "Bamboo",
+   "Cooked slowly over an open fire."
+  ],
+  [
+   "What does “Malaysia Boleh!” mean?",
+   "Malaysia can do it!",
+   "The national cheer at every sports match."
+  ],
+  [
+   "The Thomas Cup is a world team championship for which sport?",
+   "Badminton",
+   "It's for men's teams. The Uber Cup is for women's teams."
   ]
  ]
 ];

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mamak Quiz Night</title>
-<meta name="claude:search" content="A Malaysian party quiz board for a TV or laptop, with six cheeky categories from mamak drinks to road tax and 30 question tiles from 200 to 1000 points. Click a tile to open the question full screen, reveal the answer and award points; each tier is worth 1 to 3 sips as a drinking-game twist. Scoreboard for up to 8 players with editable names, saved in the browser. A trivia night game board in the style of a TV quiz show grid, with a warm mamak-stall look.">
+<meta name="claude:search" content="A Malaysian party quiz board for a TV or laptop, with six cheeky categories from mamak drinks to road tax and 30 question tiles from 200 to 1000 points. Click a tile to open the question full screen, reveal the answer and award points; each tier is worth 1 to 3 sips as a drinking-game twist. Scoreboard for up to 8 players with editable names, saved in the browser. A separate TV board window mirrors the game while the laptop keeps the controls. A trivia night game board in the style of a TV quiz show grid, with a warm mamak-stall look.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -54,10 +54,18 @@ main{flex:1;display:flex;flex-direction:column;gap:clamp(8px,1.2vw,16px);padding
 .pri{background:var(--yel);color:#3a1c0c}
 .sec{background:#5a3322;color:var(--ink)}
 #award{display:flex;gap:8px;flex-wrap:wrap}
+#award[hidden]{display:none}
 .aw{background:var(--bg2);border-radius:10px;padding:6px 8px;display:flex;align-items:center;gap:6px;border-left:4px solid var(--c)}
 .aw span{font-weight:500;max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .aw button{min-width:64px;min-height:44px;font-weight:700}
 .aw .p{background:#2f7a3a;color:#fff}.aw .m{background:#7a140e;color:#fff}
+a.hb{text-decoration:none;display:inline-flex;align-items:center;border-radius:10px;background:var(--yel);color:#3a1c0c;font-weight:700}
+.tvst{background:#2f7a3a;color:#fff;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:500}
+.peek{margin:0;background:var(--bg2);border:2px dashed var(--yel);border-radius:12px;padding:10px 14px;color:var(--mut);font-size:clamp(15px,1.4vw,22px)}
+.peek b{color:var(--yel)}
+.tv .host{display:none!important}
+.tv .pl{align-items:center}.tv .pl .nm{font:500 clamp(16px,1.6vw,26px) Rubik,sans-serif;text-align:center}
+.tv #board{min-height:72vh}
 @media(max-width:700px){#board{grid-template-columns:repeat(6,minmax(0,1fr));min-height:80vh}.cat small{display:none}.tile .sip{display:none}}
 @media(prefers-reduced-motion:reduce){.tile{transition:none}.tile:hover{transform:none}}
 </style>
@@ -65,21 +73,24 @@ main{flex:1;display:flex;flex-direction:column;gap:clamp(8px,1.2vw,16px);padding
 <body>
 <header>
   <h1>Mamak Quiz Night</h1>
-  <div class="pc" aria-label="Number of players">Players <button id="pminus" aria-label="Fewer players">−</button><span id="pcount">4</span><button id="pplus" aria-label="More players">+</button></div>
+  <div class="pc host" aria-label="Number of players">Players <button id="pminus" aria-label="Fewer players">−</button><span id="pcount">4</span><button id="pplus" aria-label="More players">+</button></div>
+  <a class="hb host" id="tvlink" href="#tv" target="_blank">Open TV board</a>
+  <span class="tvst host" id="tvst" hidden>TV board connected</span>
   <button class="hb" id="fs">Full screen</button>
-  <button class="hb" id="reset">Reset game</button>
+  <button class="hb host" id="reset">Reset game</button>
 </header>
 <main>
   <div id="board" aria-label="Question board"></div>
   <div id="players"></div>
-  <p class="note">Sips: 200 = 1 sip, 400 and 600 = 2 sips, 800 and 1000 = 3 sips. Prices were checked in late December 2026 and are rough. The fake headlines were made up for this game. Drink responsibly, or make it teh tarik.</p>
+  <p class="note host">Sips: 200 = 1 sip, 400 and 600 = 2 sips, 800 and 1000 = 3 sips. Prices were checked in late December 2026 and are rough. The fake headlines were made up for this game. Drink responsibly, or make it teh tarik.</p>
 </main>
 <section id="q" hidden aria-modal="true" role="dialog">
   <div class="qtop"><div class="qcat" id="qcat"></div><span class="badge" id="qpts"></span><span class="badge s" id="qsip"></span></div>
   <p class="qtext" id="qtext"></p>
+  <p class="peek host" id="peek" hidden></p>
   <p class="ans" id="qans" hidden></p>
-  <div id="award" hidden></div>
-  <div class="qbtns">
+  <div id="award" class="host" hidden></div>
+  <div class="qbtns host">
     <button class="big pri" id="reveal">Show answer</button>
     <button class="big sec" id="back">Back to board</button>
     <button class="big sec" id="putback">Put tile back</button>
@@ -127,56 +138,94 @@ const CATS=[
 ];
 const PTS=[200,400,600,800,1000], SIPS=[1,2,2,3,3];
 const COLS=["#ffc93c","#5ec8e5","#ff7a59","#8fd16a","#c99bff","#ff9ac4","#f4e3c3","#4fd1b0"];
-const KEY="mamak-quiz-v1";
-let S, cur=null;
+const KEY="mamak-quiz-v1", LIVE="mamak-quiz-live", PING="mamak-quiz-ping";
+const TV=location.hash==="#tv";
+let S, cur=null, rev=false, tvSeen=0;
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let chan=null;try{chan=new BroadcastChannel("mamak-quiz")}catch(e){}
+if(TV){document.body.classList.add("tv");document.title="Mamak Quiz Night (TV board)"}
 function fresh(){return{n:4,players:COLS.map((_,i)=>({name:"Player "+(i+1),score:0})),used:{}}}
-function valid(d){return d&&Array.isArray(d.players)&&d.players.length===8&&typeof d.used==="object"}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function valid(d){return d&&Array.isArray(d.players)&&d.players.length===8&&d.used&&typeof d.used==="object"}
+function send(m){try{chan?.postMessage(m)}catch(e){}}
+function push(){if(TV)return;const m={t:"state",S,cur:cur?cur.k:null,rev,at:Date.now()};send(m);try{localStorage.setItem(LIVE,JSON.stringify(m))}catch(e){}}
+function save(){if(TV)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}push()}
 function renderBoard(){
   let h=CATS.map(c=>`<div class="cat"><b>${esc(c.t)}</b><small>${esc(c.s)}</small></div>`).join("");
-  for(let r=0;r<5;r++)h+=CATS.map((c,ci)=>{const k=ci+"-"+r,d=S.used[k];return `<button class="tile${d?" done":""}" data-k="${k}" aria-label="${esc(c.t)} for ${PTS[r]}${d?", done":""}"><span class="pts">${PTS[r]}</span><span class="sip">${SIPS[r]} sip${SIPS[r]>1?"s":""}</span></button>`}).join("");
+  for(let r=0;r<5;r++)h+=CATS.map((c,ci)=>{const k=ci+"-"+r,d=S.used[k],tag=TV?"div":"button";return `<${tag} class="tile${d?" done":""}" data-k="${k}" aria-label="${esc(c.t)} for ${PTS[r]}${d?", done":""}"><span class="pts">${PTS[r]}</span><span class="sip">${SIPS[r]} sip${SIPS[r]>1?"s":""}</span></${tag}>`}).join("");
   $("board").innerHTML=h;
 }
 function renderPlayers(){
   $("pcount").textContent=S.n;
-  $("players").innerHTML=S.players.slice(0,S.n).map((p,i)=>`<div class="pl" style="--c:${COLS[i]}"><input id="pn${i}" data-i="${i}" value="${esc(p.name)}" aria-label="Player ${i+1} name" maxlength="20"><div class="sc">${p.score}</div><div class="row"><button data-a="-100" data-i="${i}" aria-label="Minus 100">−100</button><button data-a="100" data-i="${i}" aria-label="Plus 100">+100</button></div></div>`).join("");
+  $("players").innerHTML=S.players.slice(0,S.n).map((p,i)=>TV
+    ?`<div class="pl" style="--c:${COLS[i]}"><div class="nm">${esc(p.name)}</div><div class="sc">${p.score}</div></div>`
+    :`<div class="pl" style="--c:${COLS[i]}"><input id="pn${i}" data-i="${i}" value="${esc(p.name)}" aria-label="Player ${i+1} name" maxlength="20"><div class="sc">${p.score}</div><div class="row"><button data-a="-100" data-i="${i}" aria-label="Minus 100">−100</button><button data-a="100" data-i="${i}" aria-label="Plus 100">+100</button></div></div>`).join("");
+}
+function renderScores(){
+  if(TV){renderPlayers();return}
+  document.querySelectorAll("#players .sc").forEach((e,i)=>e.textContent=S.players[i].score);
 }
 function renderAward(){
-  if(!cur)return;const v=PTS[cur.r];
+  if(!cur||TV)return;const v=PTS[cur.r];
   $("award").innerHTML=S.players.slice(0,S.n).map((p,i)=>`<div class="aw" style="--c:${COLS[i]}"><span>${esc(p.name)}</span><button class="p" data-aw="${v}" data-i="${i}">+${v}</button><button class="m" data-aw="-${v}" data-i="${i}">−${v}</button></div>`).join("");
 }
-function open(k){
-  const[ci,r]=k.split("-").map(Number),c=CATS[ci],q=c.q[r];cur={k,ci,r};
-  $("qcat").textContent=c.t;$("qpts").textContent=PTS[r]+" points";$("qsip").textContent=SIPS[r]+" sip"+(SIPS[r]>1?"s":"");
+function tvOn(){return Date.now()-tvSeen<6000}
+function renderQ(){
+  if(!cur){$("q").hidden=true;return}
+  const c=CATS[cur.ci],q=c.q[cur.r];
+  $("qcat").textContent=c.t;$("qpts").textContent=PTS[cur.r]+" points";$("qsip").textContent=SIPS[cur.r]+" sip"+(SIPS[cur.r]>1?"s":"");
   $("qtext").textContent=q[0];
   $("qans").innerHTML=esc(q[1])+"<small>"+esc(q[2])+"</small>";
-  $("qans").hidden=true;$("award").hidden=true;$("reveal").hidden=false;
-  renderAward();$("q").hidden=false;$("reveal").focus();
+  $("qans").hidden=!rev;
+  if(!TV){
+    $("award").hidden=!rev;$("reveal").hidden=rev;
+    $("peek").innerHTML="Answer, only on this screen: <b>"+esc(q[1])+"</b>";
+    $("peek").hidden=rev||!tvOn();
+  }
+  $("q").hidden=false;
 }
-function reveal(){if(!cur)return;$("qans").hidden=false;$("award").hidden=false;$("reveal").hidden=true}
+function key(k){if(!k)return null;const[ci,r]=k.split("-").map(Number);return CATS[ci]&&PTS[r]?{k,ci,r}:null}
+function open(k){cur=key(k);rev=false;renderAward();renderQ();push();$("reveal").focus()}
+function reveal(){if(!cur)return;rev=true;renderQ();push()}
 function close(markUsed){
   if(!cur)return;
   if(markUsed)S.used[cur.k]=true;else delete S.used[cur.k];
-  const k=cur.k;cur=null;$("q").hidden=true;save();renderBoard();
+  const k=cur.k;cur=null;rev=false;renderQ();save();renderBoard();
   document.querySelector(`.tile[data-k="${k}"]`)?.focus();
 }
-function add(i,v){S.players[i].score+=v;save();renderPlayers();}
+function add(i,v){S.players[i].score+=v;save();renderScores()}
+function setTvStatus(){if(TV)return;const on=tvOn();$("tvst").hidden=!on;if(cur)$("peek").hidden=rev||!on}
+function onMsg(m){
+  if(!m||typeof m!=="object")return;
+  if(TV&&m.t==="state"&&valid(m.S)){S=m.S;cur=key(m.cur);rev=!!m.rev;renderBoard();renderPlayers();renderQ()}
+  if(!TV&&m.t==="ping"){const was=tvOn();tvSeen=Date.now();setTvStatus();if(!was)push()}
+}
+if(chan)chan.onmessage=e=>onMsg(e.data);
+addEventListener("storage",e=>{
+  try{
+    if(TV&&e.key===LIVE&&e.newValue)onMsg(JSON.parse(e.newValue));
+    if(!TV&&e.key===PING)onMsg({t:"ping"});
+  }catch(x){}
+});
+function ping(){send({t:"ping"});try{localStorage.setItem(PING,String(Date.now()))}catch(e){}}
 function start(d){
-  let s=valid(d)?d:null;
+  let s=null;
+  if(TV){try{const m=JSON.parse(localStorage.getItem(LIVE));if(m&&valid(m.S)){s=m.S;cur=key(m.cur);rev=!!m.rev}}catch(e){}}
+  if(!s&&valid(d))s=d;
   if(!s){try{const x=JSON.parse(localStorage.getItem(KEY));if(valid(x))s=x}catch(e){}}
   S=s||fresh();
-  renderBoard();renderPlayers();
+  renderBoard();renderPlayers();renderQ();
+  if(TV){ping();setInterval(ping,2000)}else{push();setInterval(setTvStatus,2000)}
 }
+$("fs").onclick=()=>{try{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();p?.catch?.(()=>{})}catch(e){}};
+if(!TV){
 $("board").addEventListener("click",e=>{const t=e.target.closest(".tile");if(t)open(t.dataset.k)});
 $("players").addEventListener("click",e=>{const b=e.target.closest("button[data-a]");if(b)add(+b.dataset.i,+b.dataset.a)});
-$("players").addEventListener("input",e=>{const t=e.target;if(t.dataset.i){S.players[+t.dataset.i].name=t.value;save()}});
-$("award").addEventListener("click",e=>{const b=e.target.closest("button[data-aw]");if(b){add(+b.dataset.i,+b.dataset.aw);renderAward()}});
+$("players").addEventListener("input",e=>{const t=e.target;if(t.dataset.i){S.players[+t.dataset.i].name=t.value;save();renderAward()}});
+$("award").addEventListener("click",e=>{const b=e.target.closest("button[data-aw]");if(b)add(+b.dataset.i,+b.dataset.aw)});
 $("reveal").onclick=reveal;$("back").onclick=()=>close(true);$("putback").onclick=()=>close(false);
 $("pminus").onclick=()=>{if(S.n>1){S.n--;save();renderPlayers()}};
 $("pplus").onclick=()=>{if(S.n<8){S.n++;save();renderPlayers()}};
-$("fs").onclick=()=>{try{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();p?.catch?.(()=>{})}catch(e){}};
 let armT;
 $("reset").onclick=()=>{const b=$("reset");
   if(b.classList.contains("arm")){clearTimeout(armT);b.classList.remove("arm");b.textContent="Reset game";const names=S.players.map(p=>p.name),n=S.n;S=fresh();S.n=n;S.players.forEach((p,i)=>p.name=names[i]);save();renderBoard();renderPlayers();return}
@@ -187,7 +236,8 @@ document.addEventListener("keydown",e=>{
   else if(e.key==="a"||e.key==="A")reveal();
 });
 window.claude?.hot?.snapshot?.(()=>S);
-window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??null);
+}
+if(!TV&&window.claude?.hot?.ready)window.claude.hot.ready(start);else start(TV?null:window.claude?.hot?.data??null);
 }
 </script>
 </body>

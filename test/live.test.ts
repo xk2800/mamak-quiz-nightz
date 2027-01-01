@@ -262,13 +262,30 @@ test("marking right records who got it; showing the answer doesn't", async () =>
 
 test("only the host can turn TV sound on or off and set its volume", async () => {
   const { host, players } = await setup(["Aina"]);
-  expect(host.state!.sound).toEqual({ on: true, volume: 0.7 });
+  expect(host.state!.sound).toEqual({ on: true, volume: 0.7, tvs: 0, tvReady: 0, test: 0 });
   players[0].c.send({ t: "sound", on: false });
   await new Promise((r) => setTimeout(r, 60));
   expect(host.state!.sound.on).toBe(true);
   host.send({ t: "sound", on: false, volume: 5 });
   const s = await host.until((s) => !s.sound.on);
   expect(s.sound.volume).toBe(1);
+  [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+});
+
+test("the host sees whether each TV can play sound, and can send a test chime", async () => {
+  const { host, code, players } = await setup(["Aina"]);
+  const tv = await Client.open();
+  tv.send({ t: "join", code, role: "tv" });
+  await host.until((s) => s.sound.tvs === 1 && s.sound.tvReady === 0);
+  players[0].c.send({ t: "tvAudio", ready: true }); // only a TV can report this
+  await new Promise((r) => setTimeout(r, 60));
+  expect(host.state!.sound.tvReady).toBe(0);
+  tv.send({ t: "tvAudio", ready: true });
+  await host.until((s) => s.sound.tvReady === 1);
+  host.send({ t: "soundTest" });
+  await tv.until((s) => s.sound.test === 1);
+  tv.close();
+  await host.until((s) => s.sound.tvs === 0 && s.sound.tvReady === 0);
   [host, ...players.map((p) => p.c)].forEach((c) => c.close());
 });
 

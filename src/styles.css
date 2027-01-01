@@ -134,6 +134,7 @@ button.tile:hover{transform:translateY(-2px)}
 .ranking .rank{font-family:Bungee,sans-serif;color:var(--yel)}.ranking .sips{color:var(--mut);font-size:.8em}
 .final.mine{width:100%}.final.mine h2{font-size:clamp(30px,10vw,48px)}.final.mine .winner{font-size:20px}
 .hb.small{min-height:36px;padding:6px 10px;font-size:13px}
+.soundwarn{margin:0;background:var(--yel);color:#3a1c0c;border-radius:12px;padding:10px 14px;font-weight:700}
 .soundbtn{align-self:flex-start;margin-bottom:12px}
 select.hb{border:0;font:inherit}
 .ready{margin:0;font-size:20px;font-weight:700;color:var(--yel)}

@@ -6,7 +6,20 @@ import type { SoundEvent } from "./soundEvents";
 
 let ctx: AudioContext | null = null;
 
+/**
+ * On iPhones and iPads, web page sound counts as "ambient" by default, so the
+ * silent switch or Silent Mode mutes it. Asking for the "playback" audio session
+ * (Safari 16.4 and later) makes the game sound like a video does, even in Silent Mode.
+ */
+function preferPlayback() {
+  const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (s && s.type !== "playback") {
+    try { s.type = "playback"; } catch { /* not allowed here */ }
+  }
+}
+
 function audio(): AudioContext | null {
+  preferPlayback();
   if (ctx) return ctx;
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return null;
@@ -14,16 +27,35 @@ function audio(): AudioContext | null {
   return ctx;
 }
 
+// A moment of silence as a WAV file. Some TV browsers only allow Web Audio once an
+// ordinary <audio> element has played during a key press, and on older iPads playing
+// one also moves the page's sound out of the Silent Mode ("ambient") category.
+const SILENCE = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAACAgICA";
+
 /** Call from a tap or key press. Returns true once the browser lets us play. */
 export async function unlockAudio(): Promise<boolean> {
   const c = audio();
   if (!c) return false;
+  try {
+    const el = new Audio(SILENCE);
+    el.volume = 0;
+    void el.play().catch(() => {});
+  } catch { /* no <audio> support */ }
   try { await c.resume(); } catch { /* still locked */ }
-  if (c.state === "running") tone(c, 0, 880, 0.08, "sine", 0.15); // a tiny blip so people hear it worked
+  if (c.state === "running") tone(c, 0, 880, 0.12, "sine", 0.3); // a short blip so people hear it worked
   return c.state === "running";
 }
 
 export const audioReady = () => ctx?.state === "running";
+
+/** Tell `fn` whenever the browser suspends or resumes our audio (some TVs do this on their own). */
+export function onAudioState(fn: (running: boolean) => void): () => void {
+  const c = ctx;
+  if (!c) return () => {};
+  const h = () => fn(c.state === "running");
+  c.addEventListener("statechange", h);
+  return () => c.removeEventListener("statechange", h);
+}
 
 /** One note with a quick attack and fade, so it never clicks. */
 function tone(c: AudioContext, at: number, freq: number, dur: number, type: OscillatorType, vol: number, slideTo?: number) {
@@ -43,10 +75,15 @@ function tone(c: AudioContext, at: number, freq: number, dur: number, type: Osci
 // Each player gets their own buzz pitch, stepping up a pentatonic scale.
 const BUZZ_STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26];
 
-export function playSound(e: SoundEvent | { kind: "warn" }, volume = 0.7) {
-  const c = audio();
-  if (!c || c.state !== "running" || volume <= 0) return;
-  const v = Math.min(1, volume) * 0.35;
+export function playSound(e: SoundEvent | { kind: "warn" } | { kind: "test" }, volume = 0.7) {
+  const c = ctx;
+  if (!c || volume <= 0) return;
+  if (c.state !== "running") {
+    // A TV may have suspended audio after a while; try to wake it, then play.
+    c.resume().then(() => { if (c.state === "running") playSound(e, volume); }).catch(() => {});
+    return;
+  }
+  const v = Math.min(1, volume) * 0.5;
   switch (e.kind) {
     case "buzz": {
       const f = 330 * 2 ** (BUZZ_STEPS[e.player % BUZZ_STEPS.length] / 12);
@@ -56,6 +93,9 @@ export function playSound(e: SoundEvent | { kind: "warn" }, volume = 0.7) {
     }
     case "right":
       [523, 659, 784, 1047].forEach((f, i) => tone(c, i * 0.09, f, 0.25, "triangle", v));
+      break;
+    case "test":
+      [659, 880, 659, 880].forEach((f, i) => tone(c, i * 0.18, f, 0.16, "square", v * 0.8));
       break;
     case "wrong":
       tone(c, 0, 220, 0.5, "sawtooth", v * 0.7, 110);

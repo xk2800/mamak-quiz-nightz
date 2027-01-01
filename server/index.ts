@@ -11,6 +11,8 @@ interface SocketData {
   room?: string;
   role?: Role;
   playerId?: string;
+  /** For TV screens: an id to track whether that screen can play sound. */
+  tvId?: string;
 }
 
 type WS = ServerWebSocket<SocketData>;
@@ -30,15 +32,17 @@ export function createServer({ port = 3000, distDir = join(import.meta.dir, ".."
     detach(ws);
     ws.data = { room: room.code, role, playerId };
     if (role === "host") room.hostSockets++;
+    if (role === "tv") { ws.data.tvId = crypto.randomUUID(); room.tvAudio.set(ws.data.tvId, false); }
     if (role === "player" && playerId) { const p = room.player(playerId); if (p) p.sockets++; }
     ws.subscribe(topic(room.code));
   }
 
   function detach(ws: WS) {
-    const { room: code, role, playerId } = ws.data;
+    const { room: code, role, playerId, tvId } = ws.data;
     const room = rooms.get(code);
     if (!room) return;
     if (role === "host") room.hostSockets = Math.max(0, room.hostSockets - 1);
+    if (tvId) room.tvAudio.delete(tvId);
     if (role === "player" && playerId) { const p = room.player(playerId); if (p) p.sockets = Math.max(0, p.sockets - 1); }
     ws.unsubscribe(topic(room.code));
     ws.data = {};
@@ -82,6 +86,15 @@ export function createServer({ port = 3000, distDir = join(import.meta.dir, ".."
     const room = rooms.get(ws.data.room);
     if (!room) return;
 
+    if (msg.t === "tvAudio") {
+      const id = ws.data.tvId;
+      if (ws.data.role === "tv" && id && room.tvAudio.get(id) !== (msg.ready === true)) {
+        room.tvAudio.set(id, msg.ready === true);
+        broadcast(room);
+      }
+      return;
+    }
+
     if (msg.t === "buzz") {
       if (ws.data.role === "player" && ws.data.playerId && room.buzz(ws.data.playerId)) broadcast(room);
       return;
@@ -112,6 +125,7 @@ export function createServer({ port = 3000, distDir = join(import.meta.dir, ".."
       case "addTime": changed = room.addTime(msg.minutes); break;
       case "end": changed = room.finish(); break;
       case "sound": changed = room.setSound(msg.on, msg.volume); break;
+      case "soundTest": changed = room.testSound(); break;
       case "lobby": changed = room.toLobby(); break;
     }
     if (changed) broadcast(room);

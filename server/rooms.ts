@@ -46,6 +46,9 @@ export class Room {
   onChange: () => void = () => {};
   timing: Timing = REAL_TIMING;
   sound = { on: true, volume: 0.7 };
+  private soundTest = 0;
+  /** Each open TV screen, by connection id, and whether it can play sound. */
+  tvAudio = new Map<string, boolean>();
 
   constructor(code: string, level: Level = "medium", set = 1) {
     this.code = code;
@@ -84,7 +87,12 @@ export class Room {
       used: this.used,
       current: this.current && { ...this.current, lockedOut: [...this.current.lockedOut] },
       hostConnected: this.hostSockets > 0,
-      sound: { ...this.sound },
+      sound: {
+        ...this.sound,
+        tvs: this.tvAudio.size,
+        tvReady: [...this.tvAudio.values()].filter(Boolean).length,
+        test: this.soundTest,
+      },
       penalty: this.penalty,
     };
   }
@@ -222,6 +230,12 @@ export class Room {
       if (v !== this.sound.volume) { this.sound.volume = v; changed = true; }
     }
     return changed;
+  }
+
+  /** Ask every TV to play a test chime. */
+  testSound(): boolean {
+    this.soundTest++;
+    return true;
   }
 
   /** Back to the lobby: stops the clock and closes any open question. Scores stay. */

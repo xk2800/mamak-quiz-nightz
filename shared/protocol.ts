@@ -45,8 +45,12 @@ export interface RoomState {
     rightBy: string | null;
   };
   hostConnected: boolean;
-  /** TV sound, set from the host laptop: on or off, and a volume from 0 to 1. */
-  sound: { on: boolean; volume: number };
+  /**
+   * TV sound, set from the host laptop: on or off, and a volume from 0 to 1.
+   * tvs and tvReady count the TV screens open and how many of them can play sound.
+   * test goes up by one each time the host presses Test TV sound.
+   */
+  sound: { on: boolean; volume: number; tvs: number; tvReady: number; test: number };
   /** The latest wrong answer, so the TV and that player's phone can say "take your sips". */
   penalty: null | { id: number; playerId: string; sips: number };
 }
@@ -73,6 +77,9 @@ export type ClientMsg =
   | { t: "addTime"; minutes: number }
   | { t: "end" }
   | { t: "sound"; on?: boolean; volume?: number }
+  | { t: "soundTest" }
+  // tv only: whether this screen's browser is allowed to play sound
+  | { t: "tvAudio"; ready: boolean }
   | { t: "lobby" };
 
 export type ServerMsg =

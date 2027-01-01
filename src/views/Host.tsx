@@ -54,6 +54,7 @@ export function Host({ code }: { code: string }) {
       <span className="lvl">{LEVEL_NAMES[state.level]} · Set {state.set}</span>
       <a className="hb pri" href={`/tv/${code}`} target="_blank" rel="noreferrer">Open TV board</a>
       <button className="hb" aria-pressed={state.sound.on} onClick={() => send({ t: "sound", on: !state.sound.on })}>{state.sound.on ? "TV sound on" : "TV sound off"}</button>
+      {state.sound.on && <button className="hb" onClick={() => send({ t: "soundTest" })}>Test TV sound</button>}
       {state.sound.on && (
         <select className="hb" aria-label="TV volume" value={String(state.sound.volume <= 0.4 ? 0.35 : state.sound.volume >= 0.9 ? 1 : 0.7)} onChange={(e) => send({ t: "sound", volume: Number(e.target.value) })}>
           <option value="0.35">Quiet</option>
@@ -66,6 +67,9 @@ export function Host({ code }: { code: string }) {
     </>}>
       <main className="host">
         {error && <p className="err">{error}</p>}
+        {state.sound.on && state.sound.tvs > 0 && state.sound.tvReady === 0 && (
+          <p className="soundwarn">TV sound isn't on yet. Press OK or any button on the TV remote, or Enable sound on the TV screen, then use Test TV sound.</p>
+        )}
         {state.phase === "playing" && (
           <div className="clockbar">
             <Clock clock={clock} big />

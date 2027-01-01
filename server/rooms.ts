@@ -46,6 +46,13 @@ export class Room {
   onChange: () => void = () => {};
   timing: Timing = REAL_TIMING;
   sound = { on: true, volume: 0.7 };
+  /** What the last Right or Wrong changed, so the host can undo it. */
+  private lastJudge: null | {
+    playerId: string; correct: boolean; points: number; sips: number;
+    before: { current: NonNullable<Room["current"]>; used: Record<string, true>; penalty: Room["penalty"] };
+    board: string;
+  } = null;
+  private undoneCount = 0;
   /** Phones show the question text unless the host turns this off. */
   phoneQuestions = true;
   private soundTest = 0;
@@ -95,6 +102,11 @@ export class Room {
         tvReady: [...this.tvAudio.values()].filter(Boolean).length,
         test: this.soundTest,
       },
+      lastJudge: this.lastJudge && {
+        playerId: this.lastJudge.playerId, correct: this.lastJudge.correct,
+        points: this.lastJudge.points, sips: this.lastJudge.sips,
+      },
+      undone: this.undoneCount,
       phoneQuestions: this.phoneQuestions,
       penalty: this.penalty,
     };
@@ -120,6 +132,7 @@ export class Room {
 
   removePlayer(id: string) {
     this.players = this.players.filter((p) => p.id !== id);
+    if (this.lastJudge?.playerId === id) this.lastJudge = null;
     if (this.current) {
       if (this.current.buzzer === id) {
         this.current.buzzer = null;
@@ -218,6 +231,7 @@ export class Room {
     clearTimeout(this.timer);
     if (this.current?.revealed) this.used[this.current.k] = true;
     this.current = null;
+    this.lastJudge = null;
     this.penalty = null;
     this.paused = false;
     this.phase = "over";
@@ -254,6 +268,7 @@ export class Room {
     clearTimeout(this.timer);
     this.phase = "lobby";
     this.paused = false;
+    this.lastJudge = null;
     this.current = null;
     this.penalty = null;
     return true;
@@ -262,6 +277,7 @@ export class Room {
   open(k: unknown): boolean {
     if (this.phase !== "playing" || this.paused || !parseKey(k)) return false;
     this.current = { k: k as string, revealed: false, buzzOpen: true, buzzer: null, lockedOut: [], rightBy: null };
+    this.lastJudge = null;
     this.penalty = null;
     return true;
   }
@@ -287,6 +303,7 @@ export class Room {
     if (level === this.level && n === this.set) return false;
     this.level = level;
     this.set = n;
+    this.lastJudge = null;
     this.used = {};
     this.current = null;
     this.penalty = null;
@@ -299,6 +316,11 @@ export class Room {
     if (!c || !t || !c.buzzer) return false;
     const p = this.player(c.buzzer);
     if (!p) return false;
+    this.lastJudge = {
+      playerId: p.id, correct, points: t.points, sips: correct ? 0 : t.sips,
+      before: { current: { ...c, lockedOut: [...c.lockedOut] }, used: { ...this.used }, penalty: this.penalty },
+      board: `${this.level}-${this.set}`,
+    };
     if (correct) {
       p.score += t.points;
       c.revealed = true;
@@ -312,6 +334,23 @@ export class Room {
       c.buzzer = null;
       c.buzzOpen = this.players.some((x) => !c.lockedOut.includes(x.id));
     }
+    return true;
+  }
+
+  /** Take back the last Right or Wrong: points and sips go back, and the question returns to who buzzed. */
+  undo(): boolean {
+    const j = this.lastJudge;
+    this.lastJudge = null;
+    if (!j || j.board !== `${this.level}-${this.set}`) return false;
+    const p = this.player(j.playerId);
+    if (!p) return false;
+    p.score += j.correct ? -j.points : j.points;
+    p.sips = Math.max(0, p.sips - j.sips);
+    this.current = { ...j.before.current, lockedOut: [...j.before.current.lockedOut] };
+    this.used = { ...j.before.used };
+    delete this.used[this.current.k];
+    this.penalty = null;
+    this.undoneCount++;
     return true;
   }
 
@@ -350,6 +389,7 @@ export class Room {
     this.phase = "lobby";
     this.paused = false;
     for (const p of this.players) { p.score = 0; p.sips = 0; }
+    this.lastJudge = null;
     this.used = {};
     this.current = null;
     this.penalty = null;

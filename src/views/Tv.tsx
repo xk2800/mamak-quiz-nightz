@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useFlip } from "../useFlip";
 import { ScoreToasts } from "../components/ScoreToasts";
 import QRCode from "qrcode";
 import { Board, sipText } from "../components/Board";
@@ -9,7 +10,7 @@ import { HowTo } from "../components/HowTo";
 import { usePenalty } from "../usePenalty";
 import { useCountdown, useGameClock } from "../useCountdown";
 import { Clock } from "../components/Clock";
-import { FinalScores } from "../components/FinalScores";
+import { FinalScores, ranked, winners } from "../components/FinalScores";
 import { audioReady, onAudioState, playSound, unlockAudio } from "../sound";
 import { soundEvents } from "../soundEvents";
 import { store } from "../storage";
@@ -103,6 +104,8 @@ export function Tv({ code }: { code: string }) {
   const secsLeft = useCountdown(state?.countdown ?? null);
   const clock = useGameClock(state?.clock ?? null);
   const sound = useTvSound(state, clock, send);
+  const order = state ? ranked(state.players).map((p) => p.id).join(",") : "";
+  const scoresRef = useFlip<HTMLDivElement>(order);
 
   useEffect(() => {
     QRCode.toDataURL(joinUrl, { margin: 1, width: 360, color: { dark: "#2a160d", light: "#f4e3c3" } }).then(setQr).catch(() => setQr(""));
@@ -119,6 +122,8 @@ export function Tv({ code }: { code: string }) {
   const key = cur ? tileOf(state.level, state.set, cur.k) : null;
   const q = key?.q ?? null;
   const name = (id: string | null) => state.players.find((p) => p.id === id)?.name ?? "";
+  const top = winners(state.players);
+  const leaders = new Set(top.length > 0 && top[0].score > 0 ? top.map((p) => p.id) : []);
 
   return (
     <div className="tv">
@@ -148,7 +153,18 @@ export function Tv({ code }: { code: string }) {
               <button className="big pri soundbtn" onClick={sound.enable} autoFocus>Enable sound on this TV (or press any button)</button>
             )}
             <HowTo />
-            <p className="note big">{state.players.length === 0 ? "Waiting for players…" : `In the game: ${state.players.map((p) => p.name).join(", ")}`}</p>
+            {state.players.length === 0 ? (
+              <p className="note big">Waiting for players…</p>
+            ) : (
+              <>
+                <p className="note big">{state.players.length === 1 ? "1 player is in" : `${state.players.length} players are in`}</p>
+                <ul className="joined">
+                  {state.players.map((p, i) => (
+                    <li key={p.id} style={{ "--c": COLOURS[i % COLOURS.length] } as React.CSSProperties}>{p.name}</li>
+                  ))}
+                </ul>
+              </>
+            )}
             <p className="note">The game starts when the host is ready.</p>
           </section>
         </main>
@@ -161,10 +177,11 @@ export function Tv({ code }: { code: string }) {
           <Board level={state.level} set={state.set} used={state.used} />
         </main>
       )}
-      {state.phase !== "over" && <div className="tvscores">
-        {state.players.map((p, i) => (
-          <div className={`pl${cur?.buzzer === p.id ? " buzzing" : ""}`} key={p.id} style={{ "--c": COLOURS[i % COLOURS.length] } as React.CSSProperties}>
+      {state.phase !== "over" && <div className="tvscores" ref={scoresRef}>
+        {ranked(state.players).map((p) => (
+          <div className={`pl${cur?.buzzer === p.id ? " buzzing" : ""}${leaders.has(p.id) ? " lead" : ""}`} key={p.id} data-id={p.id} style={{ "--c": p.colour } as React.CSSProperties}>
             <div className="pname">{p.name}</div>
+            {leaders.has(p.id) && <div className="leadtag">Leading</div>}
             <div className="sc">{p.score}</div>
             <div className="sips">{sipText(p.sips)} taken</div>
           </div>

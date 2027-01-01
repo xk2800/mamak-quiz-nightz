@@ -20,6 +20,7 @@ export const PATTERNS: Record<Vibe, number[]> = {
  */
 export function vibesFor(prev: RoomState | null, next: RoomState, me: string, tappedAt = 0, now = Date.now()): Vibe[] {
   if (!prev || prev.code !== next.code) return [];
+  if (next.undone !== prev.undone) return []; // the host pressed Undo: nothing new happened
   const out: Vibe[] = [];
   const a = prev.current, b = next.current;
   if (b?.buzzer && b.buzzer !== a?.buzzer && b.k === a?.k) {

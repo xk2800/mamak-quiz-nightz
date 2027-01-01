@@ -10,6 +10,7 @@ export type SoundEvent =
 /** Which sounds a change from one room state to the next should play. */
 export function soundEvents(prev: RoomState | null, next: RoomState): SoundEvent[] {
   if (!prev || prev.code !== next.code) return [];
+  if (next.undone !== prev.undone) return []; // the host pressed Undo: nothing new happened
   const out: SoundEvent[] = [];
   const a = prev.current, b = next.current;
   if (b?.buzzer && b.buzzer !== a?.buzzer && b.k === a?.k) {

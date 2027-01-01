@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { Board, sipText } from "../components/Board";
 import { COLOURS, ConnBadge, Message, fullscreen } from "../components/common";
@@ -9,6 +9,42 @@ import { usePenalty } from "../usePenalty";
 import { useCountdown, useGameClock } from "../useCountdown";
 import { Clock } from "../components/Clock";
 import { FinalScores } from "../components/FinalScores";
+import { playSound, unlockAudio } from "../sound";
+import { soundEvents } from "../soundEvents";
+import { store } from "../storage";
+import type { RoomState } from "../../shared/protocol";
+
+const MUTE_KEY = "mq-tv-muted";
+
+/** Plays the TV's sounds as the game changes. Needs one tap or key press first. */
+function useTvSound(state: RoomState | null, clock: { ms: number; paused: boolean } | null) {
+  const [enabled, setEnabled] = useState(false);
+  const [muted, setMuted] = useState(() => store.get(MUTE_KEY) === "1");
+  const prev = useRef<RoomState | null>(null);
+  const prevMs = useRef<number | null>(null);
+  const live = enabled && !muted && !!state?.sound.on;
+  const volume = state?.sound.volume ?? 0.7;
+
+  useEffect(() => {
+    if (!state) return;
+    if (live) for (const e of soundEvents(prev.current, state)) playSound(e, volume);
+    prev.current = state;
+  }, [state, live, volume]);
+
+  useEffect(() => {
+    const ms = clock && state?.phase === "playing" && !clock.paused ? clock.ms : null;
+    if (live && ms !== null && prevMs.current !== null && prevMs.current > 60_000 && ms <= 60_000 && ms > 0) playSound({ kind: "warn" }, volume);
+    prevMs.current = ms;
+  }, [clock, state?.phase, live, volume]);
+
+  const enable = async () => {
+    const ok = await unlockAudio();
+    setEnabled(ok);
+    if (ok) { setMuted(false); store.set(MUTE_KEY, "0"); } // pressing Enable means they want sound
+  };
+  const toggleMute = () => setMuted((m) => { store.set(MUTE_KEY, m ? "0" : "1"); return !m; });
+  return { enabled, muted, enable, toggleMute, hostOff: !!state && !state.sound.on };
+}
 import { Countdown } from "../components/Countdown";
 
 /** Ask the browser to keep the TV screen on, and ask again when the tab comes back. */
@@ -37,10 +73,15 @@ export function Tv({ code }: { code: string }) {
   const penalty = usePenalty(state?.penalty ?? null);
   const secsLeft = useCountdown(state?.countdown ?? null);
   const clock = useGameClock(state?.clock ?? null);
+  const sound = useTvSound(state, clock);
 
   useEffect(() => {
     QRCode.toDataURL(joinUrl, { margin: 1, width: 360, color: { dark: "#2a160d", light: "#f4e3c3" } }).then(setQr).catch(() => setQr(""));
   }, [joinUrl]);
+
+  const soundButton = sound.enabled
+    ? <button className="hb" onClick={sound.toggleMute} aria-pressed={!sound.muted}>{sound.hostOff ? "Sound off (host)" : sound.muted ? "Sound off" : "Sound on"}</button>
+    : <button className="hb pri" onClick={sound.enable}>Enable sound</button>;
 
   if (error && !state) return <Message title="Can't show this room">{error}</Message>;
   if (!state) return <Message title="Loading the board…" />;
@@ -60,6 +101,7 @@ export function Tv({ code }: { code: string }) {
         <div className="topright">
           <ConnBadge status={status} />
           {!state.hostConnected && <span className="conn">Host is offline</span>}
+          {state.phase !== "lobby" && soundButton}
           <button className="hb" onClick={fullscreen}>Full screen</button>
         </div>
       </header>
@@ -72,6 +114,9 @@ export function Tv({ code }: { code: string }) {
             <p className="bigcode">{code}</p>
           </section>
           <section className="lobbyrules">
+            {!sound.enabled && (
+              <button className="big pri soundbtn" onClick={sound.enable} autoFocus>Enable sound on this TV</button>
+            )}
             <HowTo />
             <p className="note big">{state.players.length === 0 ? "Waiting for players…" : `In the game: ${state.players.map((p) => p.name).join(", ")}`}</p>
             <p className="note">The game starts when the host is ready.</p>
@@ -104,6 +149,7 @@ export function Tv({ code }: { code: string }) {
             <span className="badge">{key.points} points</span>
             <span className="badge s">{sipText(key.sips)} if wrong</span>
             <Clock clock={clock} />
+            {soundButton}
           </div>
           {q[3] ? <img className="qpic" src={q[3]} alt="Picture clue: is it a real photo or AI-generated?" /> : null}
           <p className={q[3] ? "qtext small" : "qtext"}>{q[0]}</p>

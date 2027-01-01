@@ -240,6 +240,38 @@ test("a new room waits in the lobby, and tiles can't open until the game starts"
   [host, ...players.map((p) => p.c)].forEach((c) => c.close());
 });
 
+test("marking right records who got it; showing the answer doesn't", async () => {
+  const { host, players } = await setup(["Aina", "Ben"]);
+  host.send({ t: "open", k: "0-1" });
+  await players[0].c.until((s) => !!s.current?.buzzOpen);
+  players[0].c.send({ t: "buzz" });
+  await host.until((s) => s.current?.buzzer === players[0].id);
+  host.send({ t: "reveal" });
+  const shown = await host.until((s) => !!s.current?.revealed);
+  expect(shown.current!.rightBy).toBeNull();
+  host.send({ t: "close", used: true });
+  host.send({ t: "open", k: "0-2" });
+  await players[1].c.until((s) => s.current?.k === "0-2" && s.current.buzzOpen);
+  players[1].c.send({ t: "buzz" });
+  await host.until((s) => s.current?.buzzer === players[1].id);
+  host.send({ t: "judge", correct: true });
+  const right = await host.until((s) => !!s.current?.rightBy);
+  expect(right.current!.rightBy).toBe(players[1].id);
+  [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+});
+
+test("only the host can turn TV sound on or off and set its volume", async () => {
+  const { host, players } = await setup(["Aina"]);
+  expect(host.state!.sound).toEqual({ on: true, volume: 0.7 });
+  players[0].c.send({ t: "sound", on: false });
+  await new Promise((r) => setTimeout(r, 60));
+  expect(host.state!.sound.on).toBe(true);
+  host.send({ t: "sound", on: false, volume: 5 });
+  const s = await host.until((s) => !s.sound.on);
+  expect(s.sound.volume).toBe(1);
+  [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+});
+
 // A second server where the 3-2-1 takes 300 ms and a "minute" of game time takes 400 ms.
 describe("game clock", () => {
   let fast: ReturnType<typeof createServer>;

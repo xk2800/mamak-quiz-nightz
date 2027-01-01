@@ -11,6 +11,7 @@ import { Clock } from "../components/Clock";
 import { FinalScores } from "../components/FinalScores";
 import { Countdown } from "../components/Countdown";
 import { StartPanel } from "../components/StartPanel";
+import { SoundCheck } from "../components/SoundCheck";
 
 export function Host({ code }: { code: string }) {
   const token = useMemo(() => store.get(hostKey(code)), [code]);
@@ -67,7 +68,7 @@ export function Host({ code }: { code: string }) {
     </>}>
       <main className="host">
         {error && <p className="err">{error}</p>}
-        {state.sound.on && state.sound.tvs > 0 && state.sound.tvReady === 0 && (
+        {state.phase !== "lobby" && state.sound.on && state.sound.tvs > 0 && state.sound.tvReady === 0 && (
           <p className="soundwarn">TV sound isn't on yet. Press OK or any button on the TV remote, or Enable sound on the TV screen, then use Test TV sound.</p>
         )}
         {state.phase === "playing" && (
@@ -134,6 +135,7 @@ export function Host({ code }: { code: string }) {
           </section>
         ) : state.phase === "lobby" ? (
           <>
+            <SoundCheck sound={state.sound} onTest={() => send({ t: "soundTest" })} onSoundOn={() => send({ t: "sound", on: true })} />
             <StartPanel players={state.players.length} onStart={(minutes) => send({ t: "start", minutes })} />
             <BoardPicker level={state.level} set={state.set} historyVersion={historyVersion} nextFor={nextUnplayed} onChange={(level, set) => send({ t: "level", level, set })} />
             <p className="note">You can pick the level and set now. The board opens once the game starts.</p>

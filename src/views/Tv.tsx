@@ -20,6 +20,7 @@ const MUTE_KEY = "mq-tv-muted";
 function useTvSound(state: RoomState | null, clock: { ms: number; paused: boolean } | null, send: (m: ClientMsg) => void) {
   const [enabled, setEnabled] = useState(false);
   const [muted, setMuted] = useState(() => store.get(MUTE_KEY) === "1");
+  const [testShown, setTestShown] = useState(false);
   const prev = useRef<RoomState | null>(null);
   const prevMs = useRef<number | null>(null);
   const live = enabled && !muted && !!state?.sound.on;
@@ -27,9 +28,10 @@ function useTvSound(state: RoomState | null, clock: { ms: number; paused: boolea
 
   useEffect(() => {
     if (!state) return;
-    if (live) {
-      for (const e of soundEvents(prev.current, state)) playSound(e, volume);
-      if (prev.current && state.sound.test > prev.current.sound.test) playSound({ kind: "test" }, volume);
+    if (live) for (const e of soundEvents(prev.current, state)) playSound(e, volume);
+    if (prev.current && state.sound.test > prev.current.sound.test) {
+      if (live) playSound({ kind: "test" }, volume);
+      setTestShown(true); // show it on screen too, so the host knows it arrived even if it's quiet
     }
     prev.current = state;
   }, [state, live, volume]);
@@ -63,7 +65,13 @@ function useTvSound(state: RoomState | null, clock: { ms: number; paused: boolea
   const ready = enabled && !muted;
   useEffect(() => { if (state) send({ t: "tvAudio", ready }); }, [ready, !!state]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleMute = () => setMuted((m) => { store.set(MUTE_KEY, m ? "0" : "1"); return !m; });
-  return { enabled, muted, enable, toggleMute, hostOff: !!state && !state.sound.on };
+  useEffect(() => {
+    if (!testShown) return;
+    const t = setTimeout(() => setTestShown(false), 4000);
+    return () => clearTimeout(t);
+  }, [testShown, state?.sound.test]);
+
+  return { enabled, muted, enable, toggleMute, hostOff: !!state && !state.sound.on, testShown, live };
 }
 import { Countdown } from "../components/Countdown";
 
@@ -162,6 +170,15 @@ export function Tv({ code }: { code: string }) {
         {state.players.length === 0 && state.phase === "playing" && <p className="note">Nobody has joined yet. Use the code at the top.</p>}
       </div>}
 
+      {sound.testShown && (
+        <div className="testbanner" role="status">
+          {sound.live
+            ? "Test sound: you should hear a chime now."
+            : sound.hostOff ? "Test sound: TV sound is switched off on the host laptop."
+            : sound.muted ? "Test sound: this screen is muted. Press Sound off to turn it on."
+            : "Test sound: sound isn't on here yet. Press any button or tap the screen, then test again."}
+        </div>
+      )}
       {cur && q && key && (
         <section className="tvq" role="dialog" aria-modal="true">
           <div className="qtop">

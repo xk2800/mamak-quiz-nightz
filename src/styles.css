@@ -135,6 +135,11 @@ button.tile:hover{transform:translateY(-2px)}
 .final.mine{width:100%}.final.mine h2{font-size:clamp(30px,10vw,48px)}.final.mine .winner{font-size:20px}
 .hb.small{min-height:36px;padding:6px 10px;font-size:13px}
 .soundwarn{margin:0;background:var(--yel);color:#3a1c0c;border-radius:12px;padding:10px 14px;font-weight:700}
+.soundcheck{background:var(--bg2);border-radius:16px;padding:clamp(14px,2vw,26px);display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.soundcheck h2{margin:0}.soundcheck .status{margin:0;font-weight:700;border-radius:10px;padding:8px 12px}
+.soundcheck .status.ok{background:var(--ok);color:#fff}.soundcheck .status.warn{background:var(--yel);color:#3a1c0c}.soundcheck .status.bad{background:var(--red);color:#fff}
+.soundcheck .tips{margin:0;padding-inline-start:1.3em;display:flex;flex-direction:column;gap:6px}
+.testbanner{position:fixed;left:50%;top:clamp(12px,3vh,40px);transform:translateX(-50%);z-index:20;background:var(--yel);color:#3a1c0c;border-radius:14px;padding:12px 20px;font:700 clamp(18px,2.4vw,36px)/1.2 Rubik,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.4);animation:pop .3s}
 .soundbtn{align-self:flex-start;margin-bottom:12px}
 select.hb{border:0;font:inherit}
 .ready{margin:0;font-size:20px;font-weight:700;color:var(--yel)}

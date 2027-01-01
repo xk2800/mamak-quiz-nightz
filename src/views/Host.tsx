@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ScoreToasts } from "../components/ScoreToasts";
 import { Board, sipText } from "../components/Board";
 import { COLOURS, ConnBadge, Message, Shell } from "../components/common";
 import { hostKey, store } from "../storage";
@@ -67,6 +68,7 @@ export function Host({ code }: { code: string }) {
       {state.phase !== "lobby" && state.phase !== "countdown" && <button className="hb" onClick={() => send({ t: "lobby" })}>Back to lobby</button>}
       <button className={`hb${armed ? " arm" : ""}`} onClick={reset}>{armed ? "Tap again to reset" : "Reset game"}</button>
     </>}>
+      <ScoreToasts state={state} />
       <main className="host">
         {error && <p className="err">{error}</p>}
         {state.phase !== "lobby" && state.sound.on && state.sound.tvs > 0 && state.sound.tvReady === 0 && (

@@ -47,7 +47,8 @@ export function createServer({ port = 3000, distDir = join(import.meta.dir, ".."
 
   function handle(ws: WS, msg: ClientMsg) {
     if (msg.t === "create") {
-      const room = rooms.create(isLevel(msg.level) ? msg.level : "medium");
+      const level = isLevel(msg.level) ? msg.level : "medium";
+      const room = rooms.create(level, typeof msg.set === "number" ? msg.set : 1);
       attach(ws, room, "host");
       send(ws, { t: "created", code: room.code, token: room.hostToken });
       return broadcast(room);
@@ -102,7 +103,7 @@ export function createServer({ port = 3000, distDir = join(import.meta.dir, ".."
         break;
       }
       case "removePlayer": room.removePlayer(msg.playerId); changed = true; break;
-      case "level": changed = room.setLevel(msg.level); break;
+      case "level": changed = room.setBoard(msg.level, msg.set ?? 1); break;
       case "reset": room.reset(); changed = true; break;
     }
     if (changed) broadcast(room);

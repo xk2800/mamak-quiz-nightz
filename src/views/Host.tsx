@@ -1,14 +1,22 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Board, sipText } from "../components/Board";
 import { COLOURS, ConnBadge, Message, Shell } from "../components/common";
 import { hostKey, store } from "../storage";
 import { useRoom } from "../useRoom";
-import { LEVELS, LEVEL_NAMES, tileOf } from "../../shared/questions";
+import { LEVEL_NAMES, tileOf } from "../../shared/questions";
+import { BoardPicker } from "../components/BoardPicker";
+import { markPlayed, nextUnplayed } from "../played";
 
 export function Host({ code }: { code: string }) {
   const token = useMemo(() => store.get(hostKey(code)), [code]);
   const join = token ? ({ t: "join", code, role: "host", token } as const) : null;
   const { state, status, error, send } = useRoom({ join });
+  // Remember which set this browser has hosted, so the next game starts on a fresh one.
+  const boardKey = state ? `${state.level}-${state.set}` : "";
+  useEffect(() => {
+    if (state) markPlayed(state.level, state.set);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boardKey]);
   const [newName, setNewName] = useState("");
   const [armed, setArmed] = useState(false);
   const armTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -18,7 +26,7 @@ export function Host({ code }: { code: string }) {
   if (!state) return <Message title="Opening your room…" />;
 
   const cur = state.current;
-  const tile = cur ? tileOf(state.level, cur.k) : null;
+  const tile = cur ? tileOf(state.level, state.set, cur.k) : null;
   const key = tile, q = tile?.q ?? null;
   const pts = tile?.points ?? 0;
   const name = (id: string | null) => state.players.find((p) => p.id === id)?.name ?? "Someone";
@@ -34,7 +42,7 @@ export function Host({ code }: { code: string }) {
     <Shell right={<>
       <ConnBadge status={status} />
       <span className="code">Room <b>{code}</b></span>
-      <span className="lvl">{LEVEL_NAMES[state.level]}</span>
+      <span className="lvl">{LEVEL_NAMES[state.level]} · Set {state.set}</span>
       <a className="hb pri" href={`/tv/${code}`} target="_blank" rel="noreferrer">Open TV board</a>
       <button className={`hb${armed ? " arm" : ""}`} onClick={reset}>{armed ? "Tap again to reset" : "Reset game"}</button>
     </>}>
@@ -76,14 +84,9 @@ export function Host({ code }: { code: string }) {
           </section>
         ) : (
           <>
-            <Board level={state.level} used={state.used} onPick={(k) => send({ t: "open", k })} />
-            <div className="levels" role="group" aria-label="Difficulty">
-              <span>Difficulty</span>
-              {LEVELS.map((l) => (
-                <button key={l} className={l === state.level ? "on" : ""} aria-pressed={l === state.level} onClick={() => send({ t: "level", level: l })}>{LEVEL_NAMES[l]}</button>
-              ))}
-              <span className="note">Switching level gives a fresh board. Scores and sips stay.</span>
-            </div>
+            <Board level={state.level} set={state.set} used={state.used} onPick={(k) => send({ t: "open", k })} />
+            <BoardPicker level={state.level} set={state.set} nextFor={nextUnplayed} onChange={(level, set) => send({ t: "level", level, set })} />
+            <p className="note">Switching level or set gives a fresh board. Scores and sips stay.</p>
           </>
         )}
 

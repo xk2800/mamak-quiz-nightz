@@ -17,6 +17,8 @@ export interface PublicPlayer {
 export interface RoomState {
   code: string;
   level: Level;
+  /** Which question set of that level, numbered from 1. */
+  set: number;
   players: PublicPlayer[];
   used: Record<string, true>;
   current: null | {
@@ -35,7 +37,7 @@ export interface RoomState {
 }
 
 export type ClientMsg =
-  | { t: "create"; level?: Level }
+  | { t: "create"; level?: Level; set?: number }
   | { t: "join"; code: string; role: Role; token?: string; name?: string }
   | { t: "buzz" }
   // host only
@@ -48,7 +50,7 @@ export type ClientMsg =
   | { t: "sips"; playerId: string; delta: number }
   | { t: "addPlayer"; name: string }
   | { t: "removePlayer"; playerId: string }
-  | { t: "level"; level: Level }
+  | { t: "level"; level: Level; set?: number }
   | { t: "reset" };
 
 export type ServerMsg =

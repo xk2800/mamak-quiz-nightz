@@ -26,6 +26,8 @@ input{font:500 16px Rubik,sans-serif;background:var(--bg2);color:var(--ink);bord
 .lvl{background:var(--yel);color:#3a1c0c;border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px}
 .levels{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
 .levels button{min-height:44px;padding:8px 16px;background:#5a3322;color:var(--ink);font-weight:500}
+.levels button.played{opacity:.75}
+.picker{display:flex;flex-direction:column;gap:2px}
 .levels button.on{background:var(--yel);color:#3a1c0c;font-weight:700}
 
 /* home and messages */

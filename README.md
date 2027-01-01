@@ -2,11 +2,11 @@
 
 A Malaysian party quiz game with live rooms. The host runs the game from a laptop, the board goes on the TV, and everyone buzzes in from their own phone.
 
-Six cheeky categories, three difficulty levels with 30 questions each (200 to 1000 points), and a sip count on every tile if you're playing it as a drinking game.
+Six cheeky categories, three difficulty levels, five question sets per level (450 questions, 30 per board, 200 to 1000 points), and a sip count on every tile if you're playing it as a drinking game.
 
 ## How to play
 
-1. **Host:** open the site on your laptop, pick **Easy**, **Medium** or **Hard**, and press **Host a game**. You get a 4-letter room code.
+1. **Host:** open the site on your laptop, pick **Easy**, **Medium** or **Hard** and a question set, and press **Host a game**. You get a 4-letter room code. The game starts you on a set your browser hasn't hosted yet.
 2. **TV:** get the TV board on the big screen (see below). It shows the board, the open question, the scores and a QR code.
 3. **Players:** scan the QR code or go to the site and type the room code, then enter a name. Up to 12 players.
 4. **Play:** the host picks a tile. Buzzers open on every phone, and the first buzz wins. The host sees the answer privately and marks it right or wrong.
@@ -16,7 +16,7 @@ Six cheeky categories, three difficulty levels with 30 questions each (200 to 10
 
 **What are sips?** It's the drinking-game twist. Every tile shows how many sips it costs if you get it wrong: 200 = 1 sip, 400 and 600 = 2 sips, 800 and 1000 = 3 sips. Answer wrong and the TV and your phone tell you to take that many sips of your drink. Any drink works, teh tarik included. Phones show each player's points and the sips they've taken, and a **How to play** box on the home page, the TV lobby and phones explains it.
 
-The host can switch the level between questions. That gives a fresh board and keeps everyone's scores and sips. The level shows on the TV and on phones.
+The host can switch the level or the question set between questions. That gives a fresh board and keeps everyone's scores and sips. Sets you've already hosted are ticked, and after all five the cycle starts again. The level and set show on the TV and on phones.
 
 The host can also add players who don't have a phone, give points to anyone, fix scores and sips, reset the buzzers, remove a player and reset the game. If anyone refreshes or loses signal, they rejoin the same seat automatically.
 
@@ -40,7 +40,7 @@ Avoid mirroring your whole screen, including iPhone or iPad Screen Mirroring: th
 - **Git Push --Force:** tech and coding trivia
 - **Kena Bagi Chop:** government office and adulting questions
 
-Prices in Ringgit Rollercoaster are rough and were checked in late December 2026. The fake headlines in Scam or Legit? were made up for the game. Questions live in `shared/questions.ts`, with the same categories, point tiers and sips on every level. Medium is the original set.
+Prices in Ringgit Rollercoaster are rough and were checked in late December 2026. The fake headlines in Scam or Legit? were made up for the game. Each board lives in its own file under `shared/sets/` (for example `medium-3.ts`), with the same categories, point tiers and sips everywhere. To add a set, add a file and list it in `shared/questions.ts`. The tests check that every set is complete and that no question repeats.
 
 ## Local development
 

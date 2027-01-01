@@ -48,7 +48,7 @@ export function Play({ code }: { code: string }) {
   }
 
   const cur = state.current;
-  const key = cur ? tileOf(state.level, cur.k) : null;
+  const key = cur ? tileOf(state.level, state.set, cur.k) : null;
   const locked = !!cur?.lockedOut.includes(me);
   const canBuzz = !!cur && cur.buzzOpen && !cur.buzzer && !locked && !cur.revealed;
   const buzzerName = state.players.find((p) => p.id === cur?.buzzer)?.name;
@@ -69,7 +69,7 @@ export function Play({ code }: { code: string }) {
   return (
     <main className={`play${cur?.buzzer === me ? " won" : ""}`}>
       <header className="playtop">
-        <span><b>{self.name}</b> · room {code} · {LEVEL_NAMES[state.level]}</span>
+        <span><b>{self.name}</b> · room {code} · {LEVEL_NAMES[state.level]} set {state.set}</span>
         <ConnBadge status={status} />
       </header>
       <div className="mystats">

@@ -1,0 +1,57 @@
+import { useState } from "react";
+import { navigate } from "../router";
+import { hostKey, store } from "../storage";
+import { wsUrl } from "../useRoom";
+import type { ServerMsg } from "../../shared/protocol";
+
+export function Home() {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  const host = () => {
+    setBusy(true);
+    setErr("");
+    const ws = new WebSocket(wsUrl());
+    ws.onopen = () => ws.send(JSON.stringify({ t: "create" }));
+    ws.onmessage = (e) => {
+      const msg: ServerMsg = JSON.parse(e.data);
+      if (msg.t === "created") {
+        store.set(hostKey(msg.code), msg.token);
+        ws.close();
+        navigate(`/host/${msg.code}`);
+      }
+    };
+    ws.onerror = () => { setBusy(false); setErr("Couldn't reach the game server. Try again in a moment."); };
+  };
+
+  const join = (e: React.FormEvent) => {
+    e.preventDefault();
+    const c = code.trim().toUpperCase();
+    if (/^[A-Z]{4}$/.test(c)) navigate(`/play/${c}`);
+    else setErr("Room codes are 4 letters.");
+  };
+
+  return (
+    <main className="home">
+      <h1>Mamak Quiz Night</h1>
+      <p className="lede">Six cheeky Malaysian categories, phone buzzers and a board on the TV. Sip responsibly, or make it teh tarik.</p>
+      <div className="homegrid">
+        <section className="card">
+          <h2>Hosting?</h2>
+          <p>Run the game from your laptop, then open the TV board on the big screen.</p>
+          <button className="big pri" onClick={host} disabled={busy}>{busy ? "Making a room…" : "Host a game"}</button>
+        </section>
+        <section className="card">
+          <h2>Playing?</h2>
+          <p>Scan the QR code on the TV, or type the room code.</p>
+          <form onSubmit={join} className="joinform">
+            <input id="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="ABCD" maxLength={4} autoCapitalize="characters" autoComplete="off" aria-label="Room code" />
+            <button className="big pri" type="submit">Join</button>
+          </form>
+        </section>
+      </div>
+      {err && <p className="err">{err}</p>}
+    </main>
+  );
+}

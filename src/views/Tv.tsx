@@ -1,0 +1,75 @@
+import { useEffect, useState } from "react";
+import QRCode from "qrcode";
+import { Board, sipText } from "../components/Board";
+import { COLOURS, ConnBadge, Message, fullscreen } from "../components/common";
+import { useRoom } from "../useRoom";
+import { CATEGORIES, POINTS, SIPS, parseKey } from "../../shared/questions";
+
+export function Tv({ code }: { code: string }) {
+  const { state, status, error } = useRoom({ join: { t: "join", code, role: "tv" } });
+  const joinUrl = `${location.origin}/play/${code}`;
+  const [qr, setQr] = useState("");
+
+  useEffect(() => {
+    QRCode.toDataURL(joinUrl, { margin: 1, width: 360, color: { dark: "#2a160d", light: "#f4e3c3" } }).then(setQr).catch(() => setQr(""));
+  }, [joinUrl]);
+
+  if (error && !state) return <Message title="Can't show this room">{error}</Message>;
+  if (!state) return <Message title="Loading the board…" />;
+
+  const cur = state.current;
+  const key = cur ? parseKey(cur.k) : null;
+  const q = key ? CATEGORIES[key.ci].q[key.r] : null;
+  const name = (id: string | null) => state.players.find((p) => p.id === id)?.name ?? "";
+
+  return (
+    <div className="tv">
+      <header className="top">
+        <span className="logo">Mamak Quiz Night</span>
+        <div className="topright">
+          <ConnBadge status={status} />
+          {!state.hostConnected && <span className="conn">Host is offline</span>}
+          <button className="hb" onClick={fullscreen}>Full screen</button>
+        </div>
+      </header>
+      <main className="tvmain">
+        <Board used={state.used} />
+        <aside className="joinbox">
+          {qr && <img src={qr} alt={`QR code to join room ${code}`} />}
+          <p>Join on your phone</p>
+          <p className="bigcode">{code}</p>
+          <p className="note">{joinUrl}</p>
+        </aside>
+      </main>
+      <div className="tvscores">
+        {state.players.map((p, i) => (
+          <div className={`pl${cur?.buzzer === p.id ? " buzzing" : ""}`} key={p.id} style={{ "--c": COLOURS[i % COLOURS.length] } as React.CSSProperties}>
+            <div className="pname">{p.name}</div>
+            <div className="sc">{p.score}</div>
+            <div className="sips">{sipText(p.sips)}</div>
+          </div>
+        ))}
+        {state.players.length === 0 && <p className="note">Scan the QR code to join the game.</p>}
+      </div>
+
+      {cur && q && key && (
+        <section className="tvq" role="dialog" aria-modal="true">
+          <div className="qtop">
+            <span className="qcat">{CATEGORIES[key.ci].t}</span>
+            <span className="badge">{POINTS[key.r]} points</span>
+            <span className="badge s">{sipText(SIPS[key.r])}</span>
+          </div>
+          <p className="qtext">{q[0]}</p>
+          {cur.revealed ? (
+            <p className="ans">{q[1]}<small>{q[2]}</small></p>
+          ) : cur.buzzer ? (
+            <p className="buzzed" style={{ "--c": COLOURS[state.players.findIndex((p) => p.id === cur.buzzer) % COLOURS.length] } as React.CSSProperties}>{name(cur.buzzer)} buzzed!</p>
+          ) : cur.buzzOpen ? (
+            <p className="waiting">Buzzers open…</p>
+          ) : null}
+          {cur.lockedOut.length > 0 && !cur.revealed && <p className="note big">Already tried: {cur.lockedOut.map(name).join(", ")}</p>}
+        </section>
+      )}
+    </div>
+  );
+}

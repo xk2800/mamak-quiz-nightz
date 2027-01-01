@@ -1,6 +1,22 @@
 # Mamak Quiz Night
 
-A Malaysian party quiz board for a TV or laptop. Six cheeky categories, 30 questions from 200 to 1000 points, and a sip count on every tile if you're playing it as a drinking game.
+A Malaysian party quiz game with live rooms. The host runs the game from a laptop, the board goes on the TV, and everyone buzzes in from their own phone.
+
+Six cheeky categories, 30 questions from 200 to 1000 points, and a sip count on every tile if you're playing it as a drinking game.
+
+## How to play
+
+1. **Host:** open the site on your laptop and press **Host a game**. You get a 4-letter room code.
+2. **TV:** press **Open TV board** and put that tab on the TV (cast the tab, or open the same link in the TV's browser). It shows the board, the open question, the scores and a QR code.
+3. **Players:** scan the QR code or go to the site and type the room code, then enter a name. Up to 12 players.
+4. **Play:** the host picks a tile. Buzzers open on every phone, and the first buzz wins. The host sees the answer privately and marks it right or wrong.
+   - **Right:** the player gets the tile's points and the answer shows on the TV.
+   - **Wrong:** the player loses the tile's points, owes the tile's sips, and everyone else can buzz again.
+5. Press **Back to board** when you're done with a question. The tile greys out.
+
+Sips per tile: 200 = 1 sip, 400 and 600 = 2 sips, 800 and 1000 = 3 sips. Players see their own points and sips on their phone.
+
+The host can also add players who don't have a phone, give points to anyone, fix scores and sips, reset the buzzers, remove a player and reset the game. If anyone refreshes or loses signal, they rejoin the same seat automatically.
 
 ## Categories
 
@@ -11,22 +27,45 @@ A Malaysian party quiz board for a TV or laptop. Six cheeky categories, 30 quest
 - **Git Push --Force:** tech and coding trivia
 - **Kena Bagi Chop:** government office and adulting questions
 
-## How to play
+Prices in Ringgit Rollercoaster are rough and were checked in late December 2026. The fake headlines in Scam or Legit? were made up for the game. Questions live in `shared/questions.ts`.
 
-1. Set the number of players (1 to 8) at the top and type in everyone's names.
-2. Pick a tile. The question opens full screen.
-3. Press **Show answer**, then give or take the tile's points from whoever answered.
-4. Press **Back to board** and the tile greys out. **Put tile back** reopens it if you opened the wrong one.
-5. Use the −100 and +100 buttons under each player to fix scores.
+## Local development
 
-Sips per tile: 200 = 1 sip, 400 and 600 = 2 sips, 800 and 1000 = 3 sips.
+Needs [Bun](https://bun.sh) 1.3.13 (pinned in `package.json` and the Dockerfile).
 
-The game saves in your browser, so a refresh doesn't lose scores. **Reset game** (tap twice) clears scores and tiles but keeps the names. Press Esc to go back to the board.
+```
+bun install
+bun run dev:server   # Bun server with live rooms on :3000, restarts on change
+bun run dev:client   # Vite on :5173, forwards /ws to the server
+```
 
-## Running it
+Open http://localhost:5173. Phones on the same Wi-Fi can join using the network address Vite prints.
 
-It's one self-contained `index.html`. Open it in any browser, or serve the folder as a static site (for example with GitHub Pages from the `master` branch).
+Other scripts:
 
-## Notes
+```
+bun test             # plays real WebSocket games against the server (buzz order, lockouts, reconnects)
+bun run typecheck
+bun run build        # builds the client into dist/
+bun run start        # serves dist/ and the rooms on $PORT (default 3000)
+```
 
-Prices in Ringgit Rollercoaster are rough and were checked in late December 2026. The fake headlines in Scam or Legit? were made up for the game.
+## Deploying on Dokploy
+
+It's one container on one port.
+
+1. Create an **Application** from this GitHub repo, branch `master`.
+2. Set the build type to **Dockerfile**.
+3. Add a domain with HTTPS, pointing at container port **3000**. WebSockets (`/ws`) go through the same domain, so nothing else is needed.
+4. Deploy. `/healthz` returns `ok` when it's up.
+
+Rooms are kept in memory, so a redeploy ends any game in progress, and you should run a single replica. Idle rooms are cleared after 6 hours.
+
+## How it works
+
+- `server/` is a `Bun.serve` app. It serves the built client and handles WebSockets at `/ws`, with one pub/sub topic per room. The server holds each room's state and decides who buzzed first, so phones can't disagree.
+- `src/` is the React (Vite, TypeScript) client with three screens: `/host/CODE`, `/tv/CODE` and `/play/CODE`.
+- `shared/` has the questions and the message types used by both sides.
+- Seat and host tokens are kept in the browser's localStorage, which is how a refresh gets the same seat back and how only the laptop that made a room can host it.
+
+The answers ship with the page, so a determined player could find them in dev tools. It's a party game.

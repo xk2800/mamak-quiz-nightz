@@ -1,0 +1,55 @@
+// Messages between the browser and the Bun server.
+
+export type Role = "host" | "tv" | "player";
+
+export interface PublicPlayer {
+  id: string;
+  name: string;
+  score: number;
+  sips: number;
+  connected: boolean;
+  /** true for players the host added by hand (no phone). */
+  manual: boolean;
+}
+
+export interface RoomState {
+  code: string;
+  players: PublicPlayer[];
+  used: Record<string, true>;
+  current: null | {
+    k: string;
+    revealed: boolean;
+    /** buzzing is open to players who aren't locked out */
+    buzzOpen: boolean;
+    /** the player whose buzz is being judged */
+    buzzer: string | null;
+    /** players who already answered wrong on this question */
+    lockedOut: string[];
+  };
+  hostConnected: boolean;
+}
+
+export type ClientMsg =
+  | { t: "create" }
+  | { t: "join"; code: string; role: Role; token?: string; name?: string }
+  | { t: "buzz" }
+  // host only
+  | { t: "open"; k: string }
+  | { t: "reveal" }
+  | { t: "judge"; correct: boolean }
+  | { t: "reopenBuzz" }
+  | { t: "close"; used: boolean }
+  | { t: "score"; playerId: string; delta: number }
+  | { t: "sips"; playerId: string; delta: number }
+  | { t: "addPlayer"; name: string }
+  | { t: "removePlayer"; playerId: string }
+  | { t: "reset" };
+
+export type ServerMsg =
+  | { t: "created"; code: string; token: string }
+  | { t: "joined"; role: Role; code: string; token: string; playerId?: string }
+  | { t: "state"; state: RoomState }
+  | { t: "error"; code: "no_room" | "bad_token" | "room_full" | "bad_name" | "bad_msg"; message: string };
+
+export const MAX_PLAYERS = 12;
+export const NAME_MAX = 20;

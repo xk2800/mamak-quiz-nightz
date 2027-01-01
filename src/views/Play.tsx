@@ -1,0 +1,83 @@
+import { useState } from "react";
+import { sipText } from "../components/Board";
+import { ConnBadge, Message } from "../components/common";
+import { playerKey, store } from "../storage";
+import { useRoom } from "../useRoom";
+import type { ClientMsg, ServerMsg } from "../../shared/protocol";
+import { CATEGORIES, POINTS, SIPS, parseKey } from "../../shared/questions";
+
+export function Play({ code }: { code: string }) {
+  const [token, setToken] = useState(() => store.get(playerKey(code)));
+  const [name, setName] = useState("");
+  const [submitted, setSubmitted] = useState<string | null>(null);
+  const [me, setMe] = useState<string | null>(null);
+
+  const join: ClientMsg | null = token || submitted ? { t: "join", code, role: "player", token, name: submitted ?? undefined } : null;
+  const onMessage = (msg: ServerMsg) => {
+    if (msg.t === "joined" && msg.playerId) {
+      store.set(playerKey(code), msg.token);
+      setToken(msg.token);
+      setMe(msg.playerId);
+    }
+  };
+  const { state, status, error, send } = useRoom({ join, onMessage });
+
+  if (!join || (error && !state && !token)) {
+    return (
+      <main className="msg">
+        <h2>Join room {code}</h2>
+        <form className="joinform col" onSubmit={(e) => { e.preventDefault(); if (name.trim()) setSubmitted(name.trim()); }}>
+          <input id="pname" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={20} autoFocus aria-label="Your name" />
+          <button className="big pri" type="submit">Let's go</button>
+        </form>
+        {error && <p className="err">{error}</p>}
+      </main>
+    );
+  }
+  if (error && !state) {
+    return <Message title="Can't join">{error} <button className="hb" onClick={() => { store.del(playerKey(code)); setToken(undefined); setSubmitted(null); }}>Join as someone new</button></Message>;
+  }
+  if (!state || !me) return <Message title="Joining…" />;
+
+  const self = state.players.find((p) => p.id === me);
+  if (!self) {
+    return <Message title="You were removed from this game"><button className="hb" onClick={() => { store.del(playerKey(code)); location.reload(); }}>Join again</button></Message>;
+  }
+
+  const cur = state.current;
+  const key = cur ? parseKey(cur.k) : null;
+  const locked = !!cur?.lockedOut.includes(me);
+  const canBuzz = !!cur && cur.buzzOpen && !cur.buzzer && !locked && !cur.revealed;
+  const buzzerName = state.players.find((p) => p.id === cur?.buzzer)?.name;
+
+  let label = "Wait for the next question";
+  if (cur?.revealed) label = "Answer is on the TV";
+  else if (cur?.buzzer === me) label = "You buzzed first! Answer now";
+  else if (cur?.buzzer) label = `${buzzerName} got it first`;
+  else if (locked) label = "You've had your turn on this one";
+  else if (canBuzz) label = "BUZZ!";
+
+  const buzz = () => {
+    if (!canBuzz) return;
+    send({ t: "buzz" });
+    try { navigator.vibrate?.(60); } catch { /* not supported */ }
+  };
+
+  return (
+    <main className={`play${cur?.buzzer === me ? " won" : ""}`}>
+      <header className="playtop">
+        <span><b>{self.name}</b> · room {code}</span>
+        <ConnBadge status={status} />
+      </header>
+      <div className="mystats">
+        <div><span className="sc">{self.score}</span><small>points</small></div>
+        <div><span className="sc">{self.sips}</span><small>{self.sips === 1 ? "sip" : "sips"} to drink</small></div>
+      </div>
+      {cur && key && (
+        <p className="pq"><b>{CATEGORIES[key.ci].t} · {POINTS[key.r]}</b>{CATEGORIES[key.ci].q[key.r][0]}</p>
+      )}
+      <button className={`buzz${canBuzz ? " live" : ""}`} onClick={buzz} disabled={!canBuzz} aria-live="polite">{label}</button>
+      <p className="note">Wrong answers cost the tile's points and its sips ({key ? sipText(SIPS[key.r]) : "1 to 3 sips"}).</p>
+    </main>
+  );
+}

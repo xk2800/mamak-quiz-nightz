@@ -7,6 +7,8 @@ import type { ClientMsg, ServerMsg } from "../../shared/protocol";
 import { LEVEL_NAMES, tileOf } from "../../shared/questions";
 import { HowTo } from "../components/HowTo";
 import { usePenalty } from "../usePenalty";
+import { useCountdown } from "../useCountdown";
+import { Countdown } from "../components/Countdown";
 
 export function Play({ code }: { code: string }) {
   const [token, setToken] = useState(() => store.get(playerKey(code)));
@@ -24,6 +26,7 @@ export function Play({ code }: { code: string }) {
   };
   const { state, status, error, send } = useRoom({ join, onMessage });
   const penalty = usePenalty(state?.penalty ?? null);
+  const secsLeft = useCountdown(state?.countdown ?? null);
 
   if (!join || (error && !state && !token)) {
     return (
@@ -66,6 +69,25 @@ export function Play({ code }: { code: string }) {
     try { navigator.vibrate?.(60); } catch { /* not supported */ }
   };
 
+  if (state.phase !== "playing") {
+    return (
+      <main className="play">
+        <header className="playtop">
+          <span><b>{self.name}</b> · room {code}</span>
+          <ConnBadge status={status} />
+        </header>
+        {state.phase === "countdown" ? (
+          <Countdown seconds={secsLeft} compact />
+        ) : (
+          <>
+            <p className="ready">You're in! The host will start the game soon.</p>
+            <HowTo />
+          </>
+        )}
+      </main>
+    );
+  }
+
   return (
     <main className={`play${cur?.buzzer === me ? " won" : ""}`}>
       <header className="playtop">
@@ -83,11 +105,7 @@ export function Play({ code }: { code: string }) {
         <div className="penalty mine" role="alert">Wrong answer! Take {sipText(penalty.sips)} of your drink.</div>
       )}
       <button className={`buzz${canBuzz ? " live" : ""}`} onClick={buzz} disabled={!canBuzz} aria-live="polite">{label}</button>
-      {key ? (
-        <p className="note">Wrong answer on this one: lose {key.points} points and take {sipText(key.sips)} of your drink.</p>
-      ) : (
-        <HowTo compact />
-      )}
+      {key && <p className="note">Wrong answer on this one: lose {key.points} points and take {sipText(key.sips)} of your drink.</p>}
     </main>
   );
 }

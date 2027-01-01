@@ -44,7 +44,7 @@ class Client {
   close() { this.ws.close(); }
 }
 
-async function setup(names: string[], level?: "easy" | "medium" | "hard", set?: number) {
+async function setup(names: string[], level?: "easy" | "medium" | "hard", set?: number, opts: { lobby?: boolean } = {}) {
   const host = await Client.open();
   host.send({ t: "create", level, set });
   const { code, token } = await host.next("created");
@@ -56,6 +56,10 @@ async function setup(names: string[], level?: "easy" | "medium" | "hard", set?: 
     players.push({ c: p, id: j.playerId!, token: j.token });
   }
   await host.until((s) => s.players.length === names.length);
+  if (!opts.lobby) {
+    host.send({ t: "start", seconds: 0 });
+    await host.until((s) => s.phase === "playing");
+  }
   return { host, code, token, players };
 }
 
@@ -221,4 +225,56 @@ test("a room made without a set starts on set 1", async () => {
   const { host } = await setup([]);
   expect((await host.until(() => true)).set).toBe(1);
   host.close();
+});
+
+test("a new room waits in the lobby, and tiles can't open until the game starts", async () => {
+  const { host, players } = await setup(["Aina"], undefined, undefined, { lobby: true });
+  expect(host.state!.phase).toBe("lobby");
+  expect(host.state!.countdown).toBeNull();
+  host.send({ t: "open", k: "0-0" });
+  await new Promise((r) => setTimeout(r, 60));
+  expect(host.state!.current).toBeNull();
+  players[0].c.send({ t: "start", seconds: 0 }); // players can't start the game
+  await new Promise((r) => setTimeout(r, 60));
+  expect(host.state!.phase).toBe("lobby");
+  [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+});
+
+test("the host's countdown runs, then the game goes live for everyone", async () => {
+  const { host, code, players } = await setup(["Aina"], undefined, undefined, { lobby: true });
+  host.send({ t: "start", seconds: 1 });
+  const s = await host.until((s) => s.phase === "countdown");
+  expect(s.countdown!.seconds).toBe(1);
+  expect(s.countdown!.msLeft).toBeGreaterThan(500);
+  expect(s.countdown!.msLeft).toBeLessThanOrEqual(1000);
+  // Someone joining mid-countdown lands in the countdown too.
+  const tv = await Client.open();
+  tv.send({ t: "join", code, role: "tv" });
+  const tvs = await tv.until((s) => s.phase === "countdown");
+  expect(tvs.countdown!.msLeft).toBeLessThanOrEqual(1000);
+  // A second start during the countdown is ignored.
+  host.send({ t: "start", seconds: 60 });
+  await Promise.all([host, tv, players[0].c].map((c) => c.until((s) => s.phase === "playing")));
+  expect(host.state!.countdown).toBeNull();
+  host.send({ t: "open", k: "0-0" });
+  await host.until((s) => s.current?.k === "0-0");
+  [host, tv, ...players.map((p) => p.c)].forEach((c) => c.close());
+});
+
+test("going back to the lobby stops a countdown, and a new game returns to the lobby", async () => {
+  const { host, players } = await setup(["Aina"], undefined, undefined, { lobby: true });
+  host.send({ t: "start", seconds: 1 });
+  await host.until((s) => s.phase === "countdown");
+  host.send({ t: "lobby" });
+  await host.until((s) => s.phase === "lobby");
+  await new Promise((r) => setTimeout(r, 1200));
+  expect(host.state!.phase).toBe("lobby"); // the old timer didn't fire
+  host.send({ t: "start", seconds: 0 });
+  await host.until((s) => s.phase === "playing");
+  host.send({ t: "score", playerId: players[0].id, delta: 200 });
+  await host.until((s) => s.players[0].score === 200);
+  host.send({ t: "reset" });
+  const s = await host.until((s) => s.phase === "lobby");
+  expect(s.players[0].score).toBe(0);
+  [host, ...players.map((p) => p.c)].forEach((c) => c.close());
 });

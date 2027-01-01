@@ -7,12 +7,13 @@ Eight cheeky categories, three difficulty levels, five question sets per level (
 ## How to play
 
 1. **Host:** open the site on your laptop, pick **Easy**, **Medium** or **Hard** and a question set, and press **Host a game**. You get a 4-letter room code. The game starts you on a set your browser hasn't hosted yet.
-2. **TV:** get the TV board on the big screen (see below). It shows the board, the open question, the scores and a QR code.
-3. **Players:** scan the QR code or go to the site and type the room code, then enter a name. Up to 12 players.
-4. **Play:** the host picks a tile. Buzzers open on every phone, and the first buzz wins. The host sees the answer privately and marks it right or wrong.
+2. **TV:** get the TV board on the big screen (see below). Before the game starts it shows the QR code, the room code and the rules.
+3. **Players:** scan the QR code or go to the site and type the room code, then enter a name. Up to 12 players. Phones show the rules until the game starts.
+4. **Start:** when everyone is in, the host picks a countdown (5, 10, 30 or 60 seconds, or any number up to 300, or 0 to start at once) and presses **Start game**. The countdown shows on the TV, the laptop and every phone. Then the TV swaps the QR code and rules for the board, with the room code kept small at the top for anyone who turns up late. **Back to lobby** on the laptop shows the rules again, and **Reset game** starts a new game from the lobby. This is a countdown to the start of the game, not a timer on each question.
+5. **Play:** the host picks a tile. Buzzers open on every phone, and the first buzz wins. The host sees the answer privately and marks it right or wrong.
    - **Right:** the player gets the tile's points and the answer shows on the TV.
    - **Wrong:** the player loses the tile's points, owes the tile's sips, and everyone else can buzz again.
-5. Press **Back to board** when you're done with a question. The tile greys out.
+6. Press **Back to board** when you're done with a question. The tile greys out.
 
 **What are sips?** It's the drinking-game twist. Every tile shows how many sips it costs if you get it wrong: 200 = 1 sip, 400 and 600 = 2 sips, 800 and 1000 = 3 sips. Answer wrong and the TV and your phone tell you to take that many sips of your drink. Any drink works, teh tarik included. Phones show each player's points and the sips they've taken, and a **How to play** box on the home page, the TV lobby and phones explains it.
 

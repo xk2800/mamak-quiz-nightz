@@ -1,0 +1,129 @@
+import { useMemo, useRef, useState } from "react";
+import { Board, sipText } from "../components/Board";
+import { COLOURS, ConnBadge, Message, Shell } from "../components/common";
+import { hostKey, store } from "../storage";
+import { useRoom } from "../useRoom";
+import { LEVELS, LEVEL_NAMES, tileOf } from "../../shared/questions";
+
+export function Host({ code }: { code: string }) {
+  const token = useMemo(() => store.get(hostKey(code)), [code]);
+  const join = token ? ({ t: "join", code, role: "host", token } as const) : null;
+  const { state, status, error, send } = useRoom({ join });
+  const [newName, setNewName] = useState("");
+  const [armed, setArmed] = useState(false);
+  const armTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  if (!token) return <Message title="This room belongs to another device">Only the laptop that made room {code} can host it. <a href="/">Start a new game</a>.</Message>;
+  if (error && !state) return <Message title="Can't open this room">{error} <a href="/">Start a new game</a>.</Message>;
+  if (!state) return <Message title="Opening your room…" />;
+
+  const cur = state.current;
+  const tile = cur ? tileOf(state.level, cur.k) : null;
+  const key = tile, q = tile?.q ?? null;
+  const pts = tile?.points ?? 0;
+  const name = (id: string | null) => state.players.find((p) => p.id === id)?.name ?? "Someone";
+  const joinUrl = `${location.origin}/play/${code}`;
+
+  const reset = () => {
+    if (armed) { clearTimeout(armTimer.current); setArmed(false); send({ t: "reset" }); return; }
+    setArmed(true);
+    armTimer.current = setTimeout(() => setArmed(false), 4000);
+  };
+
+  return (
+    <Shell right={<>
+      <ConnBadge status={status} />
+      <span className="code">Room <b>{code}</b></span>
+      <span className="lvl">{LEVEL_NAMES[state.level]}</span>
+      <a className="hb pri" href={`/tv/${code}`} target="_blank" rel="noreferrer">Open TV board</a>
+      <button className={`hb${armed ? " arm" : ""}`} onClick={reset}>{armed ? "Tap again to reset" : "Reset game"}</button>
+    </>}>
+      <main className="host">
+        {error && <p className="err">{error}</p>}
+        {cur && q && key ? (
+          <section className="hostq">
+            <div className="qtop">
+              <span className="qcat">{key.cat.t}</span>
+              <span className="badge">{pts} points</span>
+              <span className="badge s">{sipText(key.sips)} if wrong</span>
+            </div>
+            <p className="hq">{q[0]}</p>
+            <p className="peek">Answer, only on your screen: <b>{q[1]}</b> <span>{q[2]}</span></p>
+            <div className="buzzbox">
+              {cur.buzzer ? (
+                <>
+                  <p className="who"><b>{name(cur.buzzer)}</b> buzzed first</p>
+                  <div className="row">
+                    <button className="big ok" onClick={() => send({ t: "judge", correct: true })}>Right (+{pts})</button>
+                    <button className="big bad" onClick={() => send({ t: "judge", correct: false })}>Wrong (−{pts}, takes {sipText(key.sips)})</button>
+                  </div>
+                </>
+              ) : cur.revealed ? (
+                <p className="who">Answer is showing on the TV.</p>
+              ) : cur.buzzOpen ? (
+                <p className="who">Buzzers are open. Waiting for someone to buzz…</p>
+              ) : (
+                <p className="who">Everyone has had a turn.</p>
+              )}
+              {cur.lockedOut.length > 0 && <p className="note">Already tried: {cur.lockedOut.map(name).join(", ")}</p>}
+            </div>
+            <div className="row wrap">
+              {!cur.revealed && <button className="big sec" onClick={() => send({ t: "reveal" })}>Show answer on TV</button>}
+              {!cur.revealed && (cur.lockedOut.length > 0 || cur.buzzer) && <button className="big sec" onClick={() => send({ t: "reopenBuzz" })}>Reset buzzers</button>}
+              <button className="big pri" onClick={() => send({ t: "close", used: true })}>Back to board</button>
+              <button className="big sec" onClick={() => send({ t: "close", used: false })}>Put tile back</button>
+            </div>
+          </section>
+        ) : (
+          <>
+            <Board level={state.level} used={state.used} onPick={(k) => send({ t: "open", k })} />
+            <div className="levels" role="group" aria-label="Difficulty">
+              <span>Difficulty</span>
+              {LEVELS.map((l) => (
+                <button key={l} className={l === state.level ? "on" : ""} aria-pressed={l === state.level} onClick={() => send({ t: "level", level: l })}>{LEVEL_NAMES[l]}</button>
+              ))}
+              <span className="note">Switching level gives a fresh board. Scores and sips stay.</span>
+            </div>
+          </>
+        )}
+
+        <section className="players">
+          <div className="phead">
+            <h2>Players</h2>
+            <span className="note">Players join at <b>{joinUrl}</b></span>
+            <span className="note">On a TV browser, open <b>{location.host}/tv/{code}</b>, or <b>{location.host}/tv</b> and type {code}</span>
+          </div>
+          {state.players.length === 0 && <p className="note">Nobody yet. Open the TV board so friends can scan the QR code, or add someone without a phone below.</p>}
+          <div className="plist">
+            {state.players.map((p, i) => (
+              <div className="pl" key={p.id} style={{ "--c": COLOURS[i % COLOURS.length] } as React.CSSProperties}>
+                <div className="pname">
+                  <span className={`dot${p.connected || p.manual ? " on" : ""}`} title={p.manual ? "No phone" : p.connected ? "Connected" : "Offline"} />
+                  {p.name}
+                </div>
+                <div className="sc">{p.score}</div>
+                <div className="sips">{sipText(p.sips)} taken</div>
+                <div className="row">
+                  <button onClick={() => send({ t: "score", playerId: p.id, delta: -100 })}>−100</button>
+                  <button onClick={() => send({ t: "score", playerId: p.id, delta: 100 })}>+100</button>
+                </div>
+                {cur && !cur.buzzer && key && (
+                  <div className="row"><button className="ok" onClick={() => send({ t: "score", playerId: p.id, delta: pts })}>Give {pts}</button></div>
+                )}
+                <div className="row small">
+                  <button onClick={() => send({ t: "sips", playerId: p.id, delta: -1 })} aria-label={`One sip fewer for ${p.name}`}>− sip</button>
+                  <button onClick={() => send({ t: "sips", playerId: p.id, delta: 1 })} aria-label={`One more sip for ${p.name}`}>+ sip</button>
+                  <button onClick={() => send({ t: "removePlayer", playerId: p.id })} aria-label={`Remove ${p.name}`}>Remove</button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <form className="addp" onSubmit={(e) => { e.preventDefault(); if (newName.trim()) { send({ t: "addPlayer", name: newName }); setNewName(""); } }}>
+            <input id="newName" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Add a player without a phone" maxLength={20} aria-label="New player name" />
+            <button className="hb pri" type="submit">Add</button>
+          </form>
+        </section>
+      </main>
+    </Shell>
+  );
+}

@@ -1,0 +1,196 @@
+// Opens real WebSocket clients against the Bun server and plays through a question.
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createServer } from "../server/index";
+import type { ClientMsg, RoomState, ServerMsg } from "../shared/protocol";
+
+let app: ReturnType<typeof createServer>;
+let url = "";
+
+beforeAll(() => {
+  app = createServer({ port: 0, distDir: "/nonexistent" });
+  url = `ws://localhost:${app.server.port}/ws`;
+});
+afterAll(() => app.stop());
+
+class Client {
+  ws!: WebSocket;
+  msgs: ServerMsg[] = [];
+  state: RoomState | null = null;
+  private waiters: { pred: (m: ServerMsg) => boolean; res: (m: ServerMsg) => void }[] = [];
+
+  static async open() {
+    const c = new Client();
+    c.ws = new WebSocket(url);
+    c.ws.onmessage = (e) => {
+      const m: ServerMsg = JSON.parse(e.data as string);
+      c.msgs.push(m);
+      if (m.t === "state") c.state = m.state;
+      c.waiters = c.waiters.filter((w) => (w.pred(m) ? (w.res(m), false) : true));
+    };
+    await new Promise((r) => (c.ws.onopen = r));
+    return c;
+  }
+  send(m: ClientMsg) { this.ws.send(JSON.stringify(m)); }
+  next<T extends ServerMsg["t"]>(t: T, pred: (m: Extract<ServerMsg, { t: T }>) => boolean = () => true) {
+    return new Promise<Extract<ServerMsg, { t: T }>>((res, rej) => {
+      const timer = setTimeout(() => rej(new Error(`timed out waiting for ${t}`)), 2000);
+      this.waiters.push({ pred: (m) => m.t === t && pred(m as never), res: (m) => { clearTimeout(timer); res(m as never); } });
+    });
+  }
+  until(pred: (s: RoomState) => boolean) {
+    if (this.state && pred(this.state)) return Promise.resolve(this.state);
+    return this.next("state", (m) => pred(m.state)).then((m) => m.state);
+  }
+  close() { this.ws.close(); }
+}
+
+async function setup(names: string[], level?: "easy" | "medium" | "hard") {
+  const host = await Client.open();
+  host.send({ t: "create", level });
+  const { code, token } = await host.next("created");
+  const players = [];
+  for (const name of names) {
+    const p = await Client.open();
+    p.send({ t: "join", code, role: "player", name });
+    const j = await p.next("joined");
+    players.push({ c: p, id: j.playerId!, token: j.token });
+  }
+  await host.until((s) => s.players.length === names.length);
+  return { host, code, token, players };
+}
+
+test("first buzz wins and everyone else is locked out", async () => {
+  const { host, players } = await setup(["Aina", "Ben", "Chong"]);
+  host.send({ t: "open", k: "0-2" });
+  await host.until((s) => s.current?.k === "0-2");
+  await Promise.all(players.map((p) => p.c.until((s) => !!s.current)));
+
+  players[1].c.send({ t: "buzz" });
+  await new Promise((r) => setTimeout(r, 20));
+  players[0].c.send({ t: "buzz" });
+  players[2].c.send({ t: "buzz" });
+  const s = await host.until((s) => !!s.current?.buzzer);
+  await new Promise((r) => setTimeout(r, 50));
+  expect(host.state!.current!.buzzer).toBe(players[1].id);
+  expect(s.current!.buzzOpen).toBe(false);
+  [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+});
+
+test("simultaneous buzzes produce exactly one winner", async () => {
+  const { host, players } = await setup(["P1", "P2", "P3", "P4", "P5", "P6"]);
+  host.send({ t: "open", k: "3-4" });
+  await Promise.all(players.map((p) => p.c.until((s) => !!s.current)));
+  players.forEach((p) => p.c.send({ t: "buzz" }));
+  await host.until((s) => !!s.current?.buzzer);
+  await new Promise((r) => setTimeout(r, 80));
+  const winner = host.state!.current!.buzzer;
+  expect(players.map((p) => p.id)).toContain(winner!);
+  for (const p of players) expect(p.c.state!.current!.buzzer).toBe(winner);
+  [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+});
+
+test("wrong answer costs points and sips, then another player can buzz and win", async () => {
+  const { host, players } = await setup(["Aina", "Ben"]);
+  const [a, b] = players;
+  host.send({ t: "open", k: "4-3" }); // 800 points, 3 sips
+  await a.c.until((s) => !!s.current);
+  a.c.send({ t: "buzz" });
+  await host.until((s) => s.current?.buzzer === a.id);
+  host.send({ t: "judge", correct: false });
+  let s = await host.until((s) => !!s.current?.lockedOut.includes(a.id));
+  expect(s.players.find((p) => p.id === a.id)).toMatchObject({ score: -800, sips: 3 });
+  expect(s.current).toMatchObject({ buzzer: null, buzzOpen: true });
+  expect(s.penalty).toMatchObject({ playerId: a.id, sips: 3 });
+
+  a.c.send({ t: "buzz" }); // locked out: ignored
+  b.c.send({ t: "buzz" });
+  s = await host.until((s) => !!s.current?.buzzer);
+  expect(s.current!.buzzer).toBe(b.id);
+  host.send({ t: "judge", correct: true });
+  s = await host.until((s) => !!s.current?.revealed);
+  expect(s.players.find((p) => p.id === b.id)).toMatchObject({ score: 800, sips: 0 });
+
+  host.send({ t: "close", used: true });
+  s = await host.until((s) => s.current === null);
+  expect(s.used["4-3"]).toBe(true);
+  expect(s.penalty).toBeNull();
+  [host, a.c, b.c].forEach((c) => c.close());
+});
+
+test("a player who refreshes gets the same seat back", async () => {
+  const { host, code, players } = await setup(["Aina"]);
+  const [a] = players;
+  host.send({ t: "score", playerId: a.id, delta: 300 });
+  await host.until((s) => s.players[0].score === 300);
+  a.c.close();
+  await host.until((s) => s.players[0].connected === false);
+
+  const again = await Client.open();
+  again.send({ t: "join", code, role: "player", token: a.token });
+  const j = await again.next("joined");
+  expect(j.playerId).toBe(a.id);
+  const s = await host.until((s) => s.players[0].connected);
+  expect(s.players).toHaveLength(1);
+  expect(s.players[0].score).toBe(300);
+  [host, again].forEach((c) => c.close());
+});
+
+test("the host can rejoin with its token, and nobody else can host", async () => {
+  const { host, code, token, players } = await setup(["Aina"]);
+  host.close();
+  const h2 = await Client.open();
+  h2.send({ t: "join", code, role: "host", token });
+  expect((await h2.next("joined")).role).toBe("host");
+
+  const intruder = await Client.open();
+  intruder.send({ t: "join", code, role: "host", token: "guess" });
+  expect((await intruder.next("error")).code).toBe("bad_token");
+
+  // players and the TV can't run host actions
+  players[0].c.send({ t: "open", k: "0-0" });
+  players[0].c.send({ t: "score", playerId: players[0].id, delta: 5000 });
+  const tv = await Client.open();
+  tv.send({ t: "join", code, role: "tv" });
+  await tv.next("joined");
+  tv.send({ t: "open", k: "0-0" });
+  await new Promise((r) => setTimeout(r, 80));
+  expect(h2.state!.current).toBeNull();
+  expect(h2.state!.players[0].score).toBe(0);
+  [h2, intruder, tv, players[0].c].forEach((c) => c.close());
+});
+
+test("joining a room that doesn't exist gives a clear error", async () => {
+  const c = await Client.open();
+  c.send({ t: "join", code: "ZZZZ", role: "player", name: "Ghost" });
+  expect((await c.next("error")).code).toBe("no_room");
+  c.close();
+});
+
+test("the host picks a level, and switching level gives a fresh board but keeps scores", async () => {
+  const { host, players } = await setup(["Aina"], "hard");
+  let s = await host.until((s) => s.level === "hard");
+  expect(s.level).toBe("hard");
+
+  host.send({ t: "open", k: "1-0" });
+  await host.until((s) => !!s.current);
+  host.send({ t: "close", used: true });
+  host.send({ t: "score", playerId: players[0].id, delta: 400 });
+  await host.until((s) => !!s.used["1-0"] && s.players[0].score === 400);
+
+  players[0].c.send({ t: "level", level: "easy" }); // players can't change it
+  host.send({ t: "level", level: "nonsense" as never }); // unknown levels are ignored
+  await new Promise((r) => setTimeout(r, 60));
+  expect(host.state!.level).toBe("hard");
+
+  host.send({ t: "level", level: "easy" });
+  s = await host.until((s) => s.level === "easy");
+  expect(s.used).toEqual({});
+  expect(s.players[0].score).toBe(400);
+  [host, players[0].c].forEach((c) => c.close());
+});
+
+test("a room made without a level starts on Medium", async () => {
+  const { host } = await setup([]);
+  expect((await host.until(() => true)).level).toBe("medium");
+  host.close();
+});

@@ -240,6 +240,18 @@ test("a new room waits in the lobby, and tiles can't open until the game starts"
   [host, ...players.map((p) => p.c)].forEach((c) => c.close());
 });
 
+test("only the host can turn TV sound on or off and set its volume", async () => {
+  const { host, players } = await setup(["Aina"]);
+  expect(host.state!.sound).toEqual({ on: true, volume: 0.7 });
+  players[0].c.send({ t: "sound", on: false });
+  await new Promise((r) => setTimeout(r, 60));
+  expect(host.state!.sound.on).toBe(true);
+  host.send({ t: "sound", on: false, volume: 5 });
+  const s = await host.until((s) => !s.sound.on);
+  expect(s.sound.volume).toBe(1);
+  [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+});
+
 // A second server where the 3-2-1 takes 300 ms and a "minute" of game time takes 400 ms.
 describe("game clock", () => {
   let fast: ReturnType<typeof createServer>;

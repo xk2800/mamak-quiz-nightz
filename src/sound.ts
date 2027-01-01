@@ -1,0 +1,75 @@
+// Every sound in the game is made here with the Web Audio API: simple tones,
+// no recorded or borrowed sound effects. Browsers only allow audio after a tap
+// or key press on the page, so the TV asks for one with an "Enable sound" button.
+
+import type { SoundEvent } from "./soundEvents";
+
+let ctx: AudioContext | null = null;
+
+function audio(): AudioContext | null {
+  if (ctx) return ctx;
+  const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AC) return null;
+  ctx = new AC();
+  return ctx;
+}
+
+/** Call from a tap or key press. Returns true once the browser lets us play. */
+export async function unlockAudio(): Promise<boolean> {
+  const c = audio();
+  if (!c) return false;
+  try { await c.resume(); } catch { /* still locked */ }
+  if (c.state === "running") tone(c, 0, 880, 0.08, "sine", 0.15); // a tiny blip so people hear it worked
+  return c.state === "running";
+}
+
+export const audioReady = () => ctx?.state === "running";
+
+/** One note with a quick attack and fade, so it never clicks. */
+function tone(c: AudioContext, at: number, freq: number, dur: number, type: OscillatorType, vol: number, slideTo?: number) {
+  const t = c.currentTime + at;
+  const osc = c.createOscillator(), gain = c.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(gain).connect(c.destination);
+  osc.start(t);
+  osc.stop(t + dur + 0.05);
+}
+
+// Each player gets their own buzz pitch, stepping up a pentatonic scale.
+const BUZZ_STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26];
+
+export function playSound(e: SoundEvent | { kind: "warn" }, volume = 0.7) {
+  const c = audio();
+  if (!c || c.state !== "running" || volume <= 0) return;
+  const v = Math.min(1, volume) * 0.35;
+  switch (e.kind) {
+    case "buzz": {
+      const f = 330 * 2 ** (BUZZ_STEPS[e.player % BUZZ_STEPS.length] / 12);
+      tone(c, 0, f, 0.12, "square", v * 0.8);
+      tone(c, 0.12, f * 1.5, 0.22, "square", v * 0.8);
+      break;
+    }
+    case "right":
+      [523, 659, 784, 1047].forEach((f, i) => tone(c, i * 0.09, f, 0.25, "triangle", v));
+      break;
+    case "wrong":
+      tone(c, 0, 220, 0.5, "sawtooth", v * 0.7, 110);
+      break;
+    case "warn":
+      tone(c, 0, 988, 0.15, "sine", v);
+      tone(c, 0.25, 988, 0.15, "sine", v);
+      break;
+    case "start":
+      [392, 523, 659].forEach((f, i) => tone(c, i * 0.12, f, 0.3, "triangle", v));
+      break;
+    case "timeUp":
+      [523, 415, 330, 262].forEach((f, i) => tone(c, i * 0.22, f, 0.45, "triangle", v));
+      tone(c, 0.9, 131, 1.2, "sine", v);
+      break;
+  }
+}

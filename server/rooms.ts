@@ -45,6 +45,7 @@ export class Room {
   /** Called when the room changes on its own (the 3-2-1 ends, time runs out), so the caller can broadcast. */
   onChange: () => void = () => {};
   timing: Timing = REAL_TIMING;
+  sound = { on: true, volume: 0.7 };
 
   constructor(code: string, level: Level = "medium", set = 1) {
     this.code = code;
@@ -83,6 +84,7 @@ export class Room {
       used: this.used,
       current: this.current && { ...this.current, lockedOut: [...this.current.lockedOut] },
       hostConnected: this.hostSockets > 0,
+      sound: { ...this.sound },
       penalty: this.penalty,
     };
   }
@@ -209,6 +211,17 @@ export class Room {
     this.paused = false;
     this.phase = "over";
     return true;
+  }
+
+  /** TV sound on or off, and its volume (0 to 1). */
+  setSound(on: unknown, volume: unknown): boolean {
+    let changed = false;
+    if (typeof on === "boolean" && on !== this.sound.on) { this.sound.on = on; changed = true; }
+    if (typeof volume === "number" && Number.isFinite(volume)) {
+      const v = Math.round(Math.min(1, Math.max(0, volume)) * 100) / 100;
+      if (v !== this.sound.volume) { this.sound.volume = v; changed = true; }
+    }
+    return changed;
   }
 
   /** Back to the lobby: stops the clock and closes any open question. Scores stay. */

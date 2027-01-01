@@ -43,6 +43,8 @@ export interface RoomState {
     lockedOut: string[];
   };
   hostConnected: boolean;
+  /** TV sound, set from the host laptop: on or off, and a volume from 0 to 1. */
+  sound: { on: boolean; volume: number };
   /** The latest wrong answer, so the TV and that player's phone can say "take your sips". */
   penalty: null | { id: number; playerId: string; sips: number };
 }
@@ -68,6 +70,7 @@ export type ClientMsg =
   | { t: "resume" }
   | { t: "addTime"; minutes: number }
   | { t: "end" }
+  | { t: "sound"; on?: boolean; volume?: number }
   | { t: "lobby" };
 
 export type ServerMsg =

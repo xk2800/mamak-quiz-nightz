@@ -77,7 +77,7 @@ export function Play({ code }: { code: string }) {
         <div><span className="sc">{self.sips}</span><small>{self.sips === 1 ? "sip" : "sips"} taken</small></div>
       </div>
       {cur && key && (
-        <p className="pq"><b>{key.cat.t} · {key.points}</b>{key.q[0]}</p>
+        <p className="pq"><b>{key.cat.t} · {key.points}</b>{key.q[3] ? <img className="ppic" src={key.q[3]} alt="Picture clue" /> : null}{key.q[0]}</p>
       )}
       {penalty?.playerId === me && (
         <div className="penalty mine" role="alert">Wrong answer! Take {sipText(penalty.sips)} of your drink.</div>

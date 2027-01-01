@@ -83,7 +83,8 @@ export function Tv({ code }: { code: string }) {
             <span className="badge">{key.points} points</span>
             <span className="badge s">{sipText(key.sips)} if wrong</span>
           </div>
-          <p className="qtext">{q[0]}</p>
+          {q[3] ? <img className="qpic" src={q[3]} alt="Picture clue: is it a real photo or AI-generated?" /> : null}
+          <p className={q[3] ? "qtext small" : "qtext"}>{q[0]}</p>
           {penalty && (
             <p className="penalty" role="status">{name(penalty.playerId)}: take {sipText(penalty.sips)}!</p>
           )}

@@ -56,6 +56,7 @@ export function Host({ code }: { code: string }) {
               <span className="badge">{pts} points</span>
               <span className="badge s">{sipText(key.sips)} if wrong</span>
             </div>
+            {q[3] ? <img className="hpic" src={q[3]} alt="Picture clue" /> : null}
             <p className="hq">{q[0]}</p>
             <p className="peek">Answer, only on your screen: <b>{q[1]}</b> <span>{q[2]}</span></p>
             <div className="buzzbox">

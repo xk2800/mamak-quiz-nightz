@@ -18,8 +18,9 @@ import hard2 from "./sets/hard-2";
 import hard3 from "./sets/hard-3";
 import hard4 from "./sets/hard-4";
 import hard5 from "./sets/hard-5";
+import { picturesFor } from "./aiOrNot";
 
-export type Question = [question: string, answer: string, note: string];
+export type Question = [question: string, answer: string, note: string, picture?: string];
 export interface Category { t: string; s: string; q: Question[] }
 
 export const LEVELS = ["easy", "medium", "hard"] as const;
@@ -74,7 +75,11 @@ const RAW: Record<Level, Question[][][]> = {
 
 /** QUESTIONS[level][setIndex] is a full board of seven categories. */
 export const QUESTIONS: Record<Level, Category[][]> = Object.fromEntries(
-  LEVELS.map((l) => [l, RAW[l].map((set) => CATEGORY_INFO.map((c, ci) => ({ ...c, q: set[ci] })))]),
+  LEVELS.map((l) => [l, RAW[l].map((set, si) => CATEGORY_INFO.map((c, ci) => ({
+    ...c,
+    // The AI or Not? column uses pictures once a board has all five listed in the manifest.
+    q: (c.t === "AI or Not?" && picturesFor(l, si + 1)) || set[ci],
+  })))]),
 ) as Record<Level, Category[][]>;
 
 export const SET_COUNT = 5;

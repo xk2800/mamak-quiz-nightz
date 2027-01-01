@@ -6,6 +6,8 @@ import { useRoom } from "../useRoom";
 import { LEVEL_NAMES, tileOf } from "../../shared/questions";
 import { HowTo } from "../components/HowTo";
 import { usePenalty } from "../usePenalty";
+import { useCountdown } from "../useCountdown";
+import { Countdown } from "../components/Countdown";
 
 /** Ask the browser to keep the TV screen on, and ask again when the tab comes back. */
 function useWakeLock() {
@@ -31,6 +33,7 @@ export function Tv({ code }: { code: string }) {
 
   useWakeLock();
   const penalty = usePenalty(state?.penalty ?? null);
+  const secsLeft = useCountdown(state?.countdown ?? null);
 
   useEffect(() => {
     QRCode.toDataURL(joinUrl, { margin: 1, width: 360, color: { dark: "#2a160d", light: "#f4e3c3" } }).then(setQr).catch(() => setQr(""));
@@ -49,22 +52,34 @@ export function Tv({ code }: { code: string }) {
       <header className="top">
         <span className="logo">Mamak Quiz Night</span>
         <span className="lvl">{LEVEL_NAMES[state.level]} · Set {state.set}</span>
+        {state.phase === "playing" && <span className="joincorner">Late? Join at {location.host}/play with code <b>{code}</b></span>}
         <div className="topright">
           <ConnBadge status={status} />
           {!state.hostConnected && <span className="conn">Host is offline</span>}
           <button className="hb" onClick={fullscreen}>Full screen</button>
         </div>
       </header>
-      <main className="tvmain">
-        <Board level={state.level} set={state.set} used={state.used} />
-        <aside className="joinbox">
-          {Object.keys(state.used).length === 0 && !cur && <HowTo compact />}
-          {qr && <img src={qr} alt={`QR code to join room ${code}`} />}
-          <p>Join on your phone</p>
-          <p className="bigcode">{code}</p>
-          <p className="note">{joinUrl}</p>
-        </aside>
-      </main>
+      {state.phase === "lobby" ? (
+        <main className="lobby">
+          <section className="lobbyjoin">
+            {qr && <img src={qr} alt={`QR code to join room ${code}`} />}
+            <p>Scan to join, or go to</p>
+            <p className="note big">{joinUrl}</p>
+            <p className="bigcode">{code}</p>
+          </section>
+          <section className="lobbyrules">
+            <HowTo />
+            <p className="note big">{state.players.length === 0 ? "Waiting for players…" : `In the game: ${state.players.map((p) => p.name).join(", ")}`}</p>
+            <p className="note">The game starts when the host is ready.</p>
+          </section>
+        </main>
+      ) : state.phase === "countdown" ? (
+        <main className="lobby one"><Countdown seconds={secsLeft} /></main>
+      ) : (
+        <main className="tvmain live">
+          <Board level={state.level} set={state.set} used={state.used} />
+        </main>
+      )}
       <div className="tvscores">
         {state.players.map((p, i) => (
           <div className={`pl${cur?.buzzer === p.id ? " buzzing" : ""}`} key={p.id} style={{ "--c": COLOURS[i % COLOURS.length] } as React.CSSProperties}>
@@ -73,7 +88,7 @@ export function Tv({ code }: { code: string }) {
             <div className="sips">{sipText(p.sips)} taken</div>
           </div>
         ))}
-        {state.players.length === 0 && <p className="note">Scan the QR code to join the game.</p>}
+        {state.players.length === 0 && state.phase === "playing" && <p className="note">Nobody has joined yet. Use the code at the top.</p>}
       </div>
 
       {cur && q && key && (

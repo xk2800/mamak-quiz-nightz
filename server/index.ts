@@ -105,6 +105,8 @@ export function createServer({ port = 3000, distDir = join(import.meta.dir, ".."
       case "removePlayer": room.removePlayer(msg.playerId); changed = true; break;
       case "level": changed = room.setBoard(msg.level, msg.set ?? 1); break;
       case "reset": room.reset(); changed = true; break;
+      case "start": changed = room.start(msg.seconds, () => broadcast(room)); break;
+      case "lobby": changed = room.toLobby(); break;
     }
     if (changed) broadcast(room);
   }

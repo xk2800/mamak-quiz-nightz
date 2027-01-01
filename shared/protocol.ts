@@ -14,8 +14,14 @@ export interface PublicPlayer {
   manual: boolean;
 }
 
+export type Phase = "lobby" | "countdown" | "playing";
+
 export interface RoomState {
   code: string;
+  /** lobby: players join and read the rules. countdown: the start countdown is running. playing: the board is live. */
+  phase: Phase;
+  /** While phase is countdown: milliseconds left when this state was sent, and the total length chosen. */
+  countdown: null | { msLeft: number; seconds: number };
   level: Level;
   /** Which question set of that level, numbered from 1. */
   set: number;
@@ -51,7 +57,9 @@ export type ClientMsg =
   | { t: "addPlayer"; name: string }
   | { t: "removePlayer"; playerId: string }
   | { t: "level"; level: Level; set?: number }
-  | { t: "reset" };
+  | { t: "reset" }
+  | { t: "start"; seconds: number }
+  | { t: "lobby" };
 
 export type ServerMsg =
   | { t: "created"; code: string; token: string }
@@ -61,3 +69,6 @@ export type ServerMsg =
 
 export const MAX_PLAYERS = 12;
 export const NAME_MAX = 20;
+/** Start countdown limits, in seconds. 0 starts straight away. */
+export const COUNTDOWN_MAX = 300;
+export const COUNTDOWN_DEFAULT = 10;

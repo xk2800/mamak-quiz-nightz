@@ -2,10 +2,13 @@ import { useState } from "react";
 import { navigate } from "../router";
 import { hostKey, store } from "../storage";
 import { wsUrl } from "../useRoom";
+import { useArrowFocus } from "../useArrowFocus";
+import { TvJoin } from "./TvJoin";
 import type { ServerMsg } from "../../shared/protocol";
 import { LEVELS, LEVEL_NAMES, type Level } from "../../shared/questions";
 
 export function Home() {
+  useArrowFocus();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -56,6 +59,11 @@ export function Home() {
             <input id="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="ABCD" maxLength={4} autoCapitalize="characters" autoComplete="off" aria-label="Room code" />
             <button className="big pri" type="submit">Join</button>
           </form>
+        </section>
+        <section className="card">
+          <h2>On the TV?</h2>
+          <p>Open this site in the TV's browser and type the room code to show the board.</p>
+          <TvJoin compact />
         </section>
       </div>
       {err && <p className="err">{err}</p>}

@@ -5,10 +5,29 @@ import { COLOURS, ConnBadge, Message, fullscreen } from "../components/common";
 import { useRoom } from "../useRoom";
 import { LEVEL_NAMES, tileOf } from "../../shared/questions";
 
+/** Ask the browser to keep the TV screen on, and ask again when the tab comes back. */
+function useWakeLock() {
+  useEffect(() => {
+    let lock: { release(): Promise<void> } | null = null;
+    const get = async () => {
+      try {
+        const wl = (navigator as Navigator & { wakeLock?: { request(t: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock;
+        if (wl && document.visibilityState === "visible") lock = await wl.request("screen");
+      } catch { /* not supported or refused; the TV's own sleep setting applies */ }
+    };
+    get();
+    const onVis = () => { if (document.visibilityState === "visible") get(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { document.removeEventListener("visibilitychange", onVis); lock?.release().catch(() => {}); };
+  }, []);
+}
+
 export function Tv({ code }: { code: string }) {
   const { state, status, error } = useRoom({ join: { t: "join", code, role: "tv" } });
   const joinUrl = `${location.origin}/play/${code}`;
   const [qr, setQr] = useState("");
+
+  useWakeLock();
 
   useEffect(() => {
     QRCode.toDataURL(joinUrl, { margin: 1, width: 360, color: { dark: "#2a160d", light: "#f4e3c3" } }).then(setQr).catch(() => setQr(""));

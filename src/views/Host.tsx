@@ -91,6 +91,7 @@ export function Host({ code }: { code: string }) {
           <div className="phead">
             <h2>Players</h2>
             <span className="note">Players join at <b>{joinUrl}</b></span>
+            <span className="note">On a TV browser, open <b>{location.host}/tv/{code}</b>, or <b>{location.host}/tv</b> and type {code}</span>
           </div>
           {state.players.length === 0 && <p className="note">Nobody yet. Open the TV board so friends can scan the QR code, or add someone without a phone below.</p>}
           <div className="plist">

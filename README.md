@@ -7,7 +7,7 @@ Six cheeky categories, three difficulty levels with 30 questions each (200 to 10
 ## How to play
 
 1. **Host:** open the site on your laptop, pick **Easy**, **Medium** or **Hard**, and press **Host a game**. You get a 4-letter room code.
-2. **TV:** press **Open TV board** and put that tab on the TV (cast the tab, or open the same link in the TV's browser). It shows the board, the open question, the scores and a QR code.
+2. **TV:** get the TV board on the big screen (see below). It shows the board, the open question, the scores and a QR code.
 3. **Players:** scan the QR code or go to the site and type the room code, then enter a name. Up to 12 players.
 4. **Play:** the host picks a tile. Buzzers open on every phone, and the first buzz wins. The host sees the answer privately and marks it right or wrong.
    - **Right:** the player gets the tile's points and the answer shows on the TV.
@@ -19,6 +19,17 @@ Sips per tile: 200 = 1 sip, 400 and 600 = 2 sips, 800 and 1000 = 3 sips. Players
 The host can switch the level between questions. That gives a fresh board and keeps everyone's scores and sips. The level shows on the TV and on phones.
 
 The host can also add players who don't have a phone, give points to anyone, fix scores and sips, reset the buzzers, remove a player and reset the game. If anyone refreshes or loses signal, they rejoin the same seat automatically.
+
+## Getting the board on the TV
+
+The TV board is its own page, so your laptop keeps the controls and the answers stay private.
+
+- **Smart TV browser (easiest):** open the game's site in the TV's browser and type the room code in **On the TV?**, or go straight to `/tv` or `/tv/CODE`. The host screen shows both addresses. It works with a remote: arrows move, OK confirms. Press **Full screen** on the board once it loads. The board asks the TV to keep the screen on where the browser allows it.
+- **Mac with AirPlay:** in Control Center, choose **Screen Mirroring**, pick the TV and choose **Use As Separate Display**. Press **Open TV board** on the host screen, drag that window onto the TV and press **Full screen**. Keep the host window on your Mac.
+- **Chromecast or Google TV:** in Chrome, drag the TV board tab into its own window, then use Chrome's **Cast** option with **Cast tab**. Keep the host tab on your laptop.
+- **HDMI cable:** set the TV as an extended display, not a mirror, and drag the TV board window onto it.
+
+Avoid mirroring your whole screen, including iPhone or iPad Screen Mirroring: the TV would show exactly what the host sees, answers included. If you host from an iPhone or iPad, open the TV board on the TV's own browser instead.
 
 ## Categories
 

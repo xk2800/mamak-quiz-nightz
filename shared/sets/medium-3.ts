@@ -75,7 +75,7 @@ const set: Question[][] = [
   [
    "Kota Kinabalu used to be called what?",
    "Jesselton",
-   "It was renamed in 1968."
+   "It was renamed in 1967."
   ],
   [
    "Sipadan, the famous dive island, belongs to which state?",

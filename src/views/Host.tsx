@@ -13,8 +13,9 @@ export function Host({ code }: { code: string }) {
   const { state, status, error, send } = useRoom({ join });
   // Remember which set this browser has hosted, so the next game starts on a fresh one.
   const boardKey = state ? `${state.level}-${state.set}` : "";
+  const [historyVersion, setHistoryVersion] = useState(0);
   useEffect(() => {
-    if (state) markPlayed(state.level, state.set);
+    if (state) { markPlayed(state.level, state.set); setHistoryVersion((v) => v + 1); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boardKey]);
   const [newName, setNewName] = useState("");
@@ -85,7 +86,7 @@ export function Host({ code }: { code: string }) {
         ) : (
           <>
             <Board level={state.level} set={state.set} used={state.used} onPick={(k) => send({ t: "open", k })} />
-            <BoardPicker level={state.level} set={state.set} nextFor={nextUnplayed} onChange={(level, set) => send({ t: "level", level, set })} />
+            <BoardPicker level={state.level} set={state.set} historyVersion={historyVersion} nextFor={nextUnplayed} onChange={(level, set) => send({ t: "level", level, set })} />
             <p className="note">Switching level or set gives a fresh board. Scores and sips stay.</p>
           </>
         )}

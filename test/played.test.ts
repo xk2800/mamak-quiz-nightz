@@ -30,3 +30,13 @@ test("after all five sets, the cycle starts again", () => {
   expect(playedSets("hard")).toEqual([5]);
   expect(nextUnplayed("hard")).toBe(1);
 });
+
+test("bad stored history is ignored instead of crashing", () => {
+  for (const bad of ["null", "true", "[]", "7", "\"x\""]) {
+    localStorage.setItem("mq-played", bad);
+    expect(playedSets("medium")).toEqual([]);
+    expect(nextUnplayed("medium")).toBe(1);
+    markPlayed("medium", 2);
+    expect(playedSets("medium")).toEqual([2]);
+  }
+});

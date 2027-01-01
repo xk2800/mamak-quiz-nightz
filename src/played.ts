@@ -7,7 +7,10 @@ const KEY = "mq-played";
 type Played = Partial<Record<Level, number[]>>;
 
 function read(): Played {
-  try { return JSON.parse(store.get(KEY) ?? "{}") as Played; } catch { return {}; }
+  try {
+    const v: unknown = JSON.parse(store.get(KEY) ?? "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Played) : {};
+  } catch { return {}; }
 }
 
 export function playedSets(level: Level): number[] {

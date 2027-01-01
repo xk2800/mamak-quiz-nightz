@@ -90,9 +90,9 @@ const set: Question[][] = [
    "The peg lasted until 2005."
   ],
   [
-   "In which year did the ringgit symbol change from $ to RM?",
-   "1993",
-   "Prices used to be written as M$."
+   "When the ringgit's US dollar peg ended in July 2005, what replaced it?",
+   "A managed float against a basket of currencies",
+   "Bank Negara announced it on 21 July 2005."
   ],
   [
    "What's DuitNow?",

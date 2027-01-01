@@ -7,17 +7,21 @@ interface Props {
   onChange: (level: Level, set: number) => void;
   /** Picking a new level jumps to its next unplayed set. */
   nextFor: (level: Level) => number;
+  /** Bump this after the played history changes so the ticks re-read it. */
+  historyVersion?: number;
 }
 
 /** Difficulty and question set buttons, with sets you've already hosted marked. */
-export function BoardPicker({ level, set, onChange, nextFor }: Props) {
+export function BoardPicker({ level, set, onChange, nextFor, historyVersion }: Props) {
+  // historyVersion is only here to re-read the stored history after it changes.
+  void historyVersion;
   const played = playedSets(level);
   return (
     <div className="picker">
       <div className="levels" role="group" aria-label="Difficulty">
         <span>Difficulty</span>
         {LEVELS.map((l) => (
-          <button key={l} type="button" className={l === level ? "on" : ""} aria-pressed={l === level} onClick={() => onChange(l, nextFor(l))}>{LEVEL_NAMES[l]}</button>
+          <button key={l} type="button" className={l === level ? "on" : ""} aria-pressed={l === level} onClick={() => { if (l !== level) onChange(l, nextFor(l)); }}>{LEVEL_NAMES[l]}</button>
         ))}
       </div>
       <div className="levels" role="group" aria-label="Question set">

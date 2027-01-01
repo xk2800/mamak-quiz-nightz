@@ -155,8 +155,8 @@ const set: Question[][] = [
   ],
   [
    "Which Puspakom inspection do you need to transfer a used car to a new owner?",
-   "The B5 inspection",
-   "It checks the car's identity before the name change."
+   "The M.V. 15 inspection, still called B5 by most people",
+   "It checks the car's identity before the name change. The report was renamed from B5 in November 2024."
   ],
   [
    "What's MyDigital ID?",

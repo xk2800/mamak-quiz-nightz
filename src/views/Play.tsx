@@ -1,9 +1,18 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sipText } from "../components/Board";
 import { ConnBadge, Message } from "../components/common";
 import { playerKey, store } from "../storage";
 import { useRoom } from "../useRoom";
-import type { ClientMsg, ServerMsg } from "../../shared/protocol";
+import type { ClientMsg, RoomState, ServerMsg } from "../../shared/protocol";
+import { canVibrate, setVibrationOn, vibrate, vibrationOn } from "../vibrate";
+import { vibesFor } from "../vibeEvents";
+
+/** Vibration on/off, only on phones that can vibrate (not iPhones). */
+function VibeToggle() {
+  const [on, setOn] = useState(vibrationOn);
+  if (!canVibrate()) return null;
+  return <button className="hb small" aria-pressed={on} onClick={() => { setVibrationOn(!on); setOn(!on); if (!on) vibrate("tap"); }}>{on ? "Vibration on" : "Vibration off"}</button>;
+}
 import { LEVEL_NAMES, tileOf } from "../../shared/questions";
 import { HowTo } from "../components/HowTo";
 import { usePenalty } from "../usePenalty";
@@ -30,6 +39,19 @@ export function Play({ code }: { code: string }) {
   const penalty = usePenalty(state?.penalty ?? null);
   const secsLeft = useCountdown(state?.countdown ?? null);
   const clock = useGameClock(state?.clock ?? null);
+  const tappedAt = useRef(0);
+  const prevState = useRef<RoomState | null>(null);
+  const prevMs = useRef<number | null>(null);
+  useEffect(() => {
+    if (!state || !me) return;
+    for (const v of vibesFor(prevState.current, state, me, tappedAt.current)) vibrate(v);
+    prevState.current = state;
+  }, [state, me]);
+  useEffect(() => {
+    const ms = clock && state?.phase === "playing" && !clock.paused ? clock.ms : null;
+    if (ms !== null && prevMs.current !== null && prevMs.current > 60_000 && ms <= 60_000 && ms > 0) vibrate("warn");
+    prevMs.current = ms;
+  }, [clock, state?.phase]);
 
   if (!join || (error && !state && !token)) {
     return (
@@ -68,8 +90,9 @@ export function Play({ code }: { code: string }) {
 
   const buzz = () => {
     if (!canBuzz) return;
+    tappedAt.current = Date.now();
     send({ t: "buzz" });
-    try { navigator.vibrate?.(60); } catch { /* not supported */ }
+    vibrate("tap");
   };
 
   if (state.phase === "over") {
@@ -80,6 +103,7 @@ export function Play({ code }: { code: string }) {
       <main className="play">
         <header className="playtop">
           <span><b>{self.name}</b> · room {code}</span>
+          <VibeToggle />
           <ConnBadge status={status} />
         </header>
         <section className="final mine">
@@ -101,6 +125,7 @@ export function Play({ code }: { code: string }) {
       <main className="play">
         <header className="playtop">
           <span><b>{self.name}</b> · room {code}</span>
+          <VibeToggle />
           <ConnBadge status={status} />
         </header>
         {state.phase === "countdown" ? (
@@ -120,6 +145,7 @@ export function Play({ code }: { code: string }) {
       <header className="playtop">
         <span><b>{self.name}</b> · room {code} · {LEVEL_NAMES[state.level]} set {state.set}</span>
         <Clock clock={clock} />
+        <VibeToggle />
         <ConnBadge status={status} />
       </header>
       <div className="mystats">

@@ -28,6 +28,8 @@ The host can also add players who don't have a phone, give points to anyone, fix
 
 The TV plays sounds: each player gets their own buzz tone, and there are sounds for a right answer, a wrong answer, the game starting, the last minute and time's up. Browsers only play sound after someone presses something on the page, so the TV lobby has an **Enable sound on this TV** button. It gets the focus first, so press OK on the TV remote. The TV header has a **Sound on/off** button, and the host laptop has **TV sound on/off** and a Quiet, Normal or Loud volume. Phones stay quiet. Every sound is made in the browser with simple tones, so there are no sound files.
 
+Phones vibrate instead: a short tap when you press Buzz, a long pattern when you win the buzz, a small pulse if someone beat you to it, and patterns for a right answer, a wrong answer (with the "take your sips" alert), the last minute and time's up. Each phone has a **Vibration on/off** button. This works on Android phones. iPhones don't let websites vibrate, so on an iPhone nothing happens and the button doesn't show.
+
 ## Getting the board on the TV
 
 The TV board is its own page, so your laptop keeps the controls and the answers stay private.

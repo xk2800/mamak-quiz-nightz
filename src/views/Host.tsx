@@ -6,7 +6,9 @@ import { useRoom } from "../useRoom";
 import { LEVEL_NAMES, tileOf } from "../../shared/questions";
 import { BoardPicker } from "../components/BoardPicker";
 import { markPlayed, nextUnplayed } from "../played";
-import { useCountdown } from "../useCountdown";
+import { useCountdown, useGameClock } from "../useCountdown";
+import { Clock } from "../components/Clock";
+import { FinalScores } from "../components/FinalScores";
 import { Countdown } from "../components/Countdown";
 import { StartPanel } from "../components/StartPanel";
 
@@ -22,6 +24,8 @@ export function Host({ code }: { code: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boardKey]);
   const secsLeft = useCountdown(state?.countdown ?? null);
+  const clock = useGameClock(state?.clock ?? null);
+  const [endArmed, setEndArmed] = useState(false);
   const [newName, setNewName] = useState("");
   const [armed, setArmed] = useState(false);
   const armTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -49,11 +53,25 @@ export function Host({ code }: { code: string }) {
       <span className="code">Room <b>{code}</b></span>
       <span className="lvl">{LEVEL_NAMES[state.level]} · Set {state.set}</span>
       <a className="hb pri" href={`/tv/${code}`} target="_blank" rel="noreferrer">Open TV board</a>
-      {state.phase === "playing" && <button className="hb" onClick={() => send({ t: "lobby" })}>Back to lobby</button>}
+      {state.phase !== "lobby" && state.phase !== "countdown" && <button className="hb" onClick={() => send({ t: "lobby" })}>Back to lobby</button>}
       <button className={`hb${armed ? " arm" : ""}`} onClick={reset}>{armed ? "Tap again to reset" : "Reset game"}</button>
     </>}>
       <main className="host">
         {error && <p className="err">{error}</p>}
+        {state.phase === "playing" && (
+          <div className="clockbar">
+            <Clock clock={clock} big />
+            {state.clock?.paused
+              ? <button className="hb pri" onClick={() => send({ t: "resume" })}>Resume</button>
+              : <button className="hb" onClick={() => send({ t: "pause" })}>Pause</button>}
+            <button className="hb" onClick={() => send({ t: "addTime", minutes: 1 })}>+1 min</button>
+            <button className="hb" onClick={() => send({ t: "addTime", minutes: 5 })}>+5 min</button>
+            <button className={`hb${endArmed ? " arm" : ""}`} onClick={() => {
+              if (endArmed) { setEndArmed(false); send({ t: "end" }); } else { setEndArmed(true); setTimeout(() => setEndArmed(false), 4000); }
+            }}>{endArmed ? "Tap again to end" : "End game now"}</button>
+            {state.clock?.paused && <span className="note">Paused: tiles and buzzers wait until you resume.</span>}
+          </div>
+        )}
         {cur && q && key ? (
           <section className="hostq">
             <div className="qtop">
@@ -89,14 +107,22 @@ export function Host({ code }: { code: string }) {
               <button className="big sec" onClick={() => send({ t: "close", used: false })}>Put tile back</button>
             </div>
           </section>
+        ) : state.phase === "over" ? (
+          <section className="hostq">
+            <FinalScores players={state.players} />
+            <div className="row wrap">
+              <button className="big pri" onClick={() => send({ t: "addTime", minutes: 5 })}>Keep playing (+5 min)</button>
+              <button className="big sec" onClick={reset}>{armed ? "Tap again for a new game" : "New game"}</button>
+            </div>
+          </section>
         ) : state.phase === "countdown" ? (
           <section className="hostq">
             <Countdown seconds={secsLeft} compact />
-            <div className="row"><button className="big sec" onClick={() => send({ t: "lobby" })}>Cancel countdown</button></div>
+            <div className="row"><button className="big sec" onClick={() => send({ t: "lobby" })}>Cancel</button></div>
           </section>
         ) : state.phase === "lobby" ? (
           <>
-            <StartPanel players={state.players.length} onStart={(seconds) => send({ t: "start", seconds })} />
+            <StartPanel players={state.players.length} onStart={(minutes) => send({ t: "start", minutes })} />
             <BoardPicker level={state.level} set={state.set} historyVersion={historyVersion} nextFor={nextUnplayed} onChange={(level, set) => send({ t: "level", level, set })} />
             <p className="note">You can pick the level and set now. The board opens once the game starts.</p>
           </>

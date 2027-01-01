@@ -14,14 +14,19 @@ export interface PublicPlayer {
   manual: boolean;
 }
 
-export type Phase = "lobby" | "countdown" | "playing";
+export type Phase = "lobby" | "countdown" | "playing" | "over";
 
 export interface RoomState {
   code: string;
-  /** lobby: players join and read the rules. countdown: the start countdown is running. playing: the board is live. */
+  /**
+   * lobby: players join and read the rules. countdown: a short 3-2-1 before the game.
+   * playing: the board is live and the game clock runs. over: time's up, final scores.
+   */
   phase: Phase;
-  /** While phase is countdown: milliseconds left when this state was sent, and the total length chosen. */
+  /** While phase is countdown: milliseconds left on the 3-2-1 when this state was sent. */
   countdown: null | { msLeft: number; seconds: number };
+  /** The game clock while playing or over: milliseconds of game time left when this state was sent. */
+  clock: null | { msLeft: number; totalMs: number; paused: boolean };
   level: Level;
   /** Which question set of that level, numbered from 1. */
   set: number;
@@ -58,7 +63,11 @@ export type ClientMsg =
   | { t: "removePlayer"; playerId: string }
   | { t: "level"; level: Level; set?: number }
   | { t: "reset" }
-  | { t: "start"; seconds: number }
+  | { t: "start"; minutes: number }
+  | { t: "pause" }
+  | { t: "resume" }
+  | { t: "addTime"; minutes: number }
+  | { t: "end" }
   | { t: "lobby" };
 
 export type ServerMsg =
@@ -69,6 +78,8 @@ export type ServerMsg =
 
 export const MAX_PLAYERS = 12;
 export const NAME_MAX = 20;
-/** Start countdown limits, in seconds. 0 starts straight away. */
-export const COUNTDOWN_MAX = 300;
-export const COUNTDOWN_DEFAULT = 10;
+/** Game length the host can choose, in minutes. */
+export const GAME_MINUTES_MAX = 180;
+export const GAME_MINUTES_DEFAULT = 30;
+/** The 3-2-1 before the game clock starts, in seconds. */
+export const INTRO_SECONDS = 3;

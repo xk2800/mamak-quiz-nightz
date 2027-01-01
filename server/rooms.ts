@@ -46,6 +46,8 @@ export class Room {
   onChange: () => void = () => {};
   timing: Timing = REAL_TIMING;
   sound = { on: true, volume: 0.7 };
+  /** Phones show the question text unless the host turns this off. */
+  phoneQuestions = true;
   private soundTest = 0;
   /** Each open TV screen, by connection id, and whether it can play sound. */
   tvAudio = new Map<string, boolean>();
@@ -93,6 +95,7 @@ export class Room {
         tvReady: [...this.tvAudio.values()].filter(Boolean).length,
         test: this.soundTest,
       },
+      phoneQuestions: this.phoneQuestions,
       penalty: this.penalty,
     };
   }
@@ -218,6 +221,13 @@ export class Room {
     this.penalty = null;
     this.paused = false;
     this.phase = "over";
+    return true;
+  }
+
+  /** Whether players' phones show the question text, or only its category and points. */
+  setPhoneQuestions(on: unknown): boolean {
+    if (typeof on !== "boolean" || on === this.phoneQuestions) return false;
+    this.phoneQuestions = on;
     return true;
   }
 

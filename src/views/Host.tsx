@@ -56,6 +56,7 @@ export function Host({ code }: { code: string }) {
       <a className="hb pri" href={`/tv/${code}`} target="_blank" rel="noreferrer">Open TV board</a>
       <button className="hb" aria-pressed={state.sound.on} onClick={() => send({ t: "sound", on: !state.sound.on })}>{state.sound.on ? "TV sound on" : "TV sound off"}</button>
       {state.sound.on && <button className="hb" onClick={() => send({ t: "soundTest" })}>Test TV sound</button>}
+      <button className="hb" aria-pressed={state.phoneQuestions} onClick={() => send({ t: "phoneQuestions", on: !state.phoneQuestions })} title="Whether players' phones show the question, or only its category and points">{state.phoneQuestions ? "Questions on phones" : "Questions on TV only"}</button>
       {state.sound.on && (
         <select className="hb" aria-label="TV volume" value={String(state.sound.volume <= 0.4 ? 0.35 : state.sound.volume >= 0.9 ? 1 : 0.7)} onChange={(e) => send({ t: "sound", volume: Number(e.target.value) })}>
           <option value="0.35">Quiet</option>

@@ -582,6 +582,11 @@ export class Rooms {
     }
   }
 
+  /** Every custom board being played right now. */
+  customBoards(): Category[][] {
+    return [...this.map.values()].flatMap((r) => (r.custom ? [r.custom.board] : []));
+  }
+
   get size() {
     return this.map.size;
   }

@@ -12,6 +12,7 @@ input{font:500 16px Rubik,sans-serif;background:var(--bg2);color:var(--ink);bord
 .topright{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .hb{background:#7a140e;color:var(--ink);padding:10px 14px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none;border-radius:10px;font-weight:500}
 .hb.pri,.pri{background:var(--yel);color:#3a1c0c;font-weight:700}
+.hb.danger{border-color:#e5484d;color:#ffb4b0}
 .hb.arm{background:var(--yel);color:#3a1c0c;font-weight:700}
 .code{font-weight:500}.code b{font:400 22px Bungee,sans-serif;color:var(--yel);letter-spacing:.05em}
 .conn{background:#5a3322;border-radius:999px;padding:6px 12px;font-size:14px}

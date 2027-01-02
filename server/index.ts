@@ -6,7 +6,7 @@ import type { ServerWebSocket } from "bun";
 import { REAL_TIMING, Rooms, type Room, type Timing } from "./rooms";
 import { isLevel } from "../shared/questions";
 import { isSetCode } from "../shared/custom";
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_SET_BYTES, SetStore } from "./setStore";
+import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_SET_BYTES, SetStore, uploadedPictures } from "./setStore";
 import type { ClientMsg, Role, ServerMsg } from "../shared/protocol";
 
 interface SocketData {
@@ -210,6 +210,17 @@ export function createServer({
       return custom ? json({ rev: custom.rev, name: custom.name, categories: custom.board }) : json({ message: "That room isn't playing its own set." }, 404);
     }
     const m = path.match(/^\/api\/sets\/([A-Za-z]{6})$/);
+    if (m && req.method === "DELETE") {
+      if (tooMany(ip)) return json({ message: "Too many changes from here. Try again in a few minutes." }, 429);
+      const bytes = await readLimited(req, 4096);
+      let body: { editKey?: unknown } = {};
+      try { body = JSON.parse(new TextDecoder().decode(bytes ?? new Uint8Array())); } catch { /* no key */ }
+      const keep = rooms.customBoards().flatMap(uploadedPictures);
+      const r = await store.delete(m[1].toUpperCase(), body?.editKey, keep);
+      if (r === "deleted") return json({ deleted: true });
+      if (r === "wrong_key") return json({ message: "Only the browser that made this set can delete it." }, 403);
+      return json({ message: "That set is already gone." }, 404);
+    }
     if (m && req.method === "GET") {
       const code = m[1].toUpperCase();
       const set = await store.get(code);

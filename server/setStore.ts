@@ -1,10 +1,11 @@
 // Saves custom question sets and their pictures as files, so they survive restarts.
 // Point DATA_DIR at a persistent volume in production (the Dockerfile uses /app/data).
 
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
 import { createHash, randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { SET_CODE_CHARS, checkSet, isSetCode, type CustomSet } from "../shared/custom";
+import type { Category } from "../shared/questions";
 
 export const MAX_SET_BYTES = 300 * 1024;
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -12,6 +13,16 @@ export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 interface Stored { code: string; set: CustomSet; editHash: string; created: number; updated: number }
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
+
+/** The file names of the uploaded pictures a board uses, like "ab12….png". */
+export function uploadedPictures(categories: Category[]): string[] {
+  const out: string[] = [];
+  for (const c of categories) for (const q of c.q) {
+    const m = typeof q[3] === "string" ? q[3].match(/^\/custom-img\/([a-z0-9]{16,40}\.(?:png|jpg|webp|gif))$/) : null;
+    if (m) out.push(m[1]);
+  }
+  return out;
+}
 
 /** Recognise an image by its first bytes, not by what the upload claims to be. */
 export function imageKind(b: Uint8Array): "png" | "jpg" | "webp" | "gif" | null {
@@ -89,6 +100,31 @@ export class SetStore {
     const key = randomBytes(18).toString("base64url");
     await this.write({ code: c, set: checked.set, editHash: hash(key), created: now, updated: now });
     return { ok: true, code: c, editKey: key };
+  }
+
+  /**
+   * Delete a set, for whoever holds its edit key. Its uploaded pictures go too,
+   * unless another saved set uses them, or a board in `keep` (a game under way).
+   */
+  async delete(code: unknown, editKey: unknown, keep: string[] = []): Promise<"deleted" | "not_found" | "wrong_key"> {
+    if (!isSetCode(code)) return "not_found";
+    const s = await this.read(code);
+    if (!s) return "not_found";
+    if (typeof editKey !== "string" || !editKey || s.editHash !== hash(editKey)) return "wrong_key";
+    await unlink(this.path(code));
+    this.cache.delete(code);
+    const mine = new Set(uploadedPictures(s.set.categories));
+    if (mine.size) {
+      const inUse = new Set(keep);
+      for (const f of await readdir(this.setsDir).catch(() => [] as string[])) {
+        const other = /^([A-Z]{6})\.json$/.exec(f)?.[1];
+        if (!other) continue;
+        const o = await this.read(other);
+        if (o) uploadedPictures(o.set.categories).forEach((p) => inUse.add(p));
+      }
+      for (const p of mine) if (!inUse.has(p)) await unlink(join(this.imgDir, p)).catch(() => {});
+    }
+    return "deleted";
   }
 
   /** Keep an uploaded picture and return the address it's served at. */

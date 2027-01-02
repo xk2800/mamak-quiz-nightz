@@ -89,6 +89,25 @@ export async function saveSet(set: CustomSet, code?: string, editKey?: string): 
 const IMAGE_LIMIT = 2 * 1024 * 1024; // the server's limit
 const TOO_BIG = "Pictures can be up to 2 MB. Try a smaller one.";
 
+/** Delete a set made on this browser, and forget it here too. */
+export async function deleteSet(code: string, editKey: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const r = await fetch(`/api/sets/${code}`, {
+      method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ editKey }),
+    });
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok && r.status !== 404) return { ok: false, message: b.message ?? "The set couldn't be deleted." };
+  } catch {
+    return { ok: false, message: "Couldn't reach the game server. Check your connection and try again." };
+  }
+  forgetSet(code);
+  forgetMySet(code);
+  const keys = editKeys();
+  delete keys[code];
+  store.set(KEYS, JSON.stringify(keys));
+  return { ok: true };
+}
+
 /** Shrink a big photo so it fits the 2 MB limit, keeping it sharp enough for a TV. Null if it still won't fit. */
 async function shrink(file: File): Promise<Blob | null> {
   if (file.size <= 1.8 * 1024 * 1024) return file;

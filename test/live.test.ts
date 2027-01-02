@@ -788,6 +788,47 @@ describe("custom question sets", () => {
     const r2 = await post("/api/sets", { set: big });
     expect(r2.status).toBe(413);
   });
+
+  test("the maker can delete a set; its pictures go unless another set uses them", async () => {
+    const pic = async (n: number) => {
+      const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, n, n, n, n]);
+      return (await (await fetch(`${http}/api/images`, { method: "POST", body: png })).json()).url as string;
+    };
+    const own = await pic(41), shared = await pic(42);
+    const a = mk("Goner", 1);
+    a.categories[0].q[0][3] = own;
+    a.categories[0].q[1][3] = shared;
+    const b = mk("Keeper", 1);
+    b.categories[0].q[0][3] = shared;
+    const sa = await (await post("/api/sets", { set: a })).json();
+    await post("/api/sets", { set: b });
+    const del = (code: string, editKey?: string) =>
+      fetch(`${http}/api/sets/${code}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ editKey }) });
+    expect((await del(sa.code, "nope")).status).toBe(403);
+    expect((await del(sa.code)).status).toBe(403);
+    expect((await fetch(`${http}/api/sets/${sa.code}`)).status).toBe(200);
+    expect((await del(sa.code, sa.editKey)).status).toBe(200);
+    expect((await fetch(`${http}/api/sets/${sa.code}`)).status).toBe(404);
+    expect((await fetch(`${http}${own}`)).status).toBe(404);
+    expect((await fetch(`${http}${shared}`)).status).toBe(200); // Keeper still uses it
+    expect((await del(sa.code, sa.editKey)).status).toBe(404);
+  });
+
+  test("a game playing a set keeps its board and pictures after the set is deleted", async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7, 7]);
+    const url = (await (await fetch(`${http}/api/images`, { method: "POST", body: png })).json()).url as string;
+    const set = mk("Live One", 1);
+    set.categories[0].q[0][3] = url;
+    const saved = await (await post("/api/sets", { set })).json();
+    const { host, players } = await setup(["Aina"]);
+    host.send({ t: "useSet", code: saved.code });
+    const s = await host.until((s) => s.custom?.code === saved.code);
+    const r = await fetch(`${http}/api/sets/${saved.code}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ editKey: saved.editKey }) });
+    expect(r.status).toBe(200);
+    expect((await fetch(`${http}/api/rooms/${s.code}/board`)).status).toBe(200);
+    expect((await fetch(`${http}${url}`)).status).toBe(200);
+    [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+  });
 });
 
 describe("behind a trusted proxy", () => {

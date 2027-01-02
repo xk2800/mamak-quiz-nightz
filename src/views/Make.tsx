@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { POINTS, type Category, type Question } from "../../shared/questions";
 import { CUSTOM_LIMITS, blankCategory, blankSet, checkSet, csvToDraft, duplicateTitle, isPicture, setToCsv, tabsToCsv, type CustomSet } from "../../shared/custom";
-import { editKeyFor, fetchSet, forgetSet, rememberSet, saveSet, uploadImage } from "../customSets";
+import { deleteSet, editKeyFor, fetchSet, forgetSet, rememberSet, saveSet, uploadImage } from "../customSets";
 import { store } from "../storage";
 
 const DRAFT = "mq-draft";
@@ -41,6 +41,9 @@ export function Make({ code }: { code?: string }) {
   const [saved, setSaved] = useState<{ code: string; copy: boolean; behind?: boolean } | null>(null);
   const [dirty, setDirty] = useState(false);
   const [paste, setPaste] = useState<string | null>(null);
+  const [delArmed, setDelArmed] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleted, setDeleted] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -125,6 +128,27 @@ export function Make({ code }: { code?: string }) {
     }
   };
 
+  const remove = async () => {
+    if (!mine) return;
+    if (!delArmed) { setDelArmed(true); setTimeout(() => setDelArmed(false), 5000); return; }
+    setDeleting(true);
+    const r = await deleteSet(mine.code, mine.editKey);
+    setDeleting(false);
+    setDelArmed(false);
+    if (!r.ok) { setProblems([r.message]); return; }
+    setDirty(false);
+    setDeleted(mine.code);
+  };
+
+  if (deleted) {
+    return (
+      <main className="make">
+        <h1>Set deleted</h1>
+        <p className="note">The set {deleted} and its pictures are gone from the server, and its code no longer works. A game already playing it keeps its questions until the host picks another board.</p>
+        <a className="hb pri" href="/make">Start a new set</a>
+      </main>
+    );
+  }
   if (loading) return <main className="make"><p className="note">Loading the set…</p></main>;
   if (loadErr) return <main className="make"><h1>Make a question set</h1><p className="err">{loadErr}</p><a className="hb pri" href="/make">Start a new set</a></main>;
 
@@ -143,7 +167,12 @@ export function Make({ code }: { code?: string }) {
           <button className="hb" onClick={() => file.current?.click()}>Import a spreadsheet</button>
           <button className="hb" onClick={() => setPaste(paste === null ? "" : null)}>Paste from a spreadsheet</button>
           <button className="hb" onClick={download}>Download as spreadsheet</button>
-          <button className="hb pri" onClick={save} disabled={saving}>{saving ? "Saving…" : setCode && !mine ? "Save my copy" : "Save"}</button>
+          <button className="hb pri" onClick={save} disabled={saving || deleting}>{saving ? "Saving…" : setCode && !mine ? "Save my copy" : "Save"}</button>
+          {mine && (
+            <button className={`hb danger${delArmed ? " arm" : ""}`} onClick={remove} disabled={saving || deleting}>
+              {deleting ? "Deleting…" : delArmed ? "Tap again to delete for good" : "Delete this set"}
+            </button>
+          )}
           <input ref={file} type="file" accept=".csv,text/csv" hidden onChange={async (e) => {
             const f = e.target.files?.[0];
             e.target.value = "";

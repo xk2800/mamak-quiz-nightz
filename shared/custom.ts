@@ -128,10 +128,12 @@ export const csvQuote = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g,
 
 // A spreadsheet runs a cell that starts with one of these as a formula. A
 // leading apostrophe makes it plain text there, and the import takes it off again.
-const FORMULA_START = /^[=+\-@\t\r]/;
+// Text that already starts with apostrophes before such a character gets one more,
+// so every value comes back exactly: "=x" goes out as "'=x", "'=x" as "''=x".
+const FORMULA_START = /^'*[=+\-@\t\r]/;
 const safeCell = (v: string) => (FORMULA_START.test(v) && !/^[+-]?\d+(\.\d+)?$/.test(v) ? `'${v}` : v);
 /** Undo safeCell, for text read back from a spreadsheet. */
-export const unsafeCell = (v: string) => (v.startsWith("'") && FORMULA_START.test(v.slice(1)) ? v.slice(1) : v);
+export const unsafeCell = (v: string) => (/^'+[=+\-@\t\r]/.test(v) ? v.slice(1) : v);
 const csvCell = (v: string) => csvQuote(safeCell(v));
 
 /** A set as CSV, one row per question, so it can be edited in a spreadsheet and imported again. */

@@ -102,3 +102,15 @@ test("pasted cells keep a line break or quotes inside a quoted cell", () => {
   expect(set.categories[0].q[0].slice(0, 2)).toEqual(["Who\nnow?", "Yes"]);
   expect(set.categories[0].q[1].slice(0, 2)).toEqual(['Say "hi"', "Ok"]);
 });
+
+test("formula escaping round-trips text that already starts with an apostrophe", () => {
+  const set = blankSet(2);
+  set.name = "Quotes";
+  set.categories[0].t = "=Food";
+  set.categories[1].t = "'=Food";
+  set.categories.forEach((c) => { c.q = c.q.map(() => ["Q", "A", ""]); });
+  expect(checkSet(set).ok).toBe(true);
+  const back = csvToDraft(setToCsv(set), "Quotes").set;
+  expect(back.categories.map((c) => c.t)).toEqual(["=Food", "'=Food"]);
+  expect(csvToDraft(setToCsv({ ...set, categories: [{ ...set.categories[0], t: "'hello" }] })).set.categories[0].t).toBe("'hello");
+});

@@ -154,6 +154,14 @@ function editKeys(): Record<string, string> {
   }
 }
 
+/** Move any edit keys still kept in the list (the older format) into the key map, before the list is rewritten. */
+function migrateKeys(list: MySet[]) {
+  const keys = editKeys();
+  let moved = false;
+  for (const s of list) if (s.editKey && !keys[s.code]) { keys[s.code] = s.editKey; moved = true; }
+  if (moved) store.set(KEYS, JSON.stringify(keys));
+}
+
 export function mySets(): MySet[] {
   let list: MySet[] = [];
   try {
@@ -171,6 +179,7 @@ export function editKeyFor(code: string): string | undefined {
 
 export function rememberSet(s: MySet) {
   const list = mySets();
+  migrateKeys(list);
   const old = list.find((x) => x.code === s.code);
   const editKey = s.editKey ?? old?.editKey;
   if (editKey) store.set(KEYS, JSON.stringify({ ...editKeys(), [s.code]: editKey }));
@@ -179,5 +188,6 @@ export function rememberSet(s: MySet) {
 }
 
 export function forgetMySet(code: string) {
+  migrateKeys(mySets());
   store.set(MINE, JSON.stringify(mySets().filter((x) => x.code !== code).map(({ editKey: _k, ...x }) => x)));
 }

@@ -1,8 +1,7 @@
-import { POINTS, SIPS, boardOf, type Level } from "../../shared/questions";
+import { POINTS, SIPS, type Category } from "../../shared/questions";
 
 interface Props {
-  level: Level;
-  set: number;
+  categories: Category[];
   used: Record<string, true>;
   onPick?: (k: string) => void;
   /** Tiles drop in one after another when the board first shows (used on the TV). */
@@ -12,8 +11,7 @@ interface Props {
 const sipText = (n: number) => `${n} sip${n === 1 ? "" : "s"}`;
 
 /** The 6×5 grid. Tiles are buttons for the host and plain boxes on the TV. */
-export function Board({ level, set, used, onPick, animate = false }: Props) {
-  const CATEGORIES = boardOf(level, set);
+export function Board({ categories: CATEGORIES, used, onPick, animate = false }: Props) {
   return (
     <div className={`board${animate ? " deal" : ""}`} aria-label="Question board" style={{ "--cols": CATEGORIES.length } as React.CSSProperties}>
       {CATEGORIES.map((c, ci) => (

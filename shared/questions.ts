@@ -94,14 +94,19 @@ export function boardOf(level: Level, set: number): Category[] {
 export function parseKey(k: unknown): { ci: number; r: number } | null {
   if (typeof k !== "string" || !/^\d-\d$/.test(k)) return null;
   const [ci, r] = k.split("-").map(Number);
-  if (!CATEGORY_INFO[ci] || POINTS[r] === undefined) return null;
+  if (POINTS[r] === undefined) return null;
   return { ci, r };
 }
 
-/** The question behind a tile for a level and set. */
-export function tileOf(level: Level, set: number, k: unknown) {
+/** The question behind a tile on any board, built-in or custom. */
+export function tileIn(board: Category[] | null | undefined, k: unknown) {
   const key = parseKey(k);
-  if (!key) return null;
-  const cat = boardOf(level, set)[key.ci];
+  const cat = key && board ? board[key.ci] : undefined;
+  if (!key || !cat || !cat.q[key.r]) return null;
   return { ...key, cat, q: cat.q[key.r], points: POINTS[key.r], sips: SIPS[key.r] };
+}
+
+/** The question behind a tile for a built-in level and set. */
+export function tileOf(level: Level, set: number, k: unknown) {
+  return tileIn(boardOf(level, set), k);
 }

@@ -62,6 +62,11 @@ export function Home() {
           </form>
         </section>
         <section className="card">
+          <h2>Your own questions?</h2>
+          <p>Make a set about your friends and in-jokes, or fill one from a Google Sheet. You get a 6-letter code to play it in any room.</p>
+          <a className="big pri" href="/make">Make a question set</a>
+        </section>
+        <section className="card">
           <h2>On the TV?</h2>
           <p>Open this site in the TV's browser and type the room code to show the board.</p>
           <TvJoin compact />

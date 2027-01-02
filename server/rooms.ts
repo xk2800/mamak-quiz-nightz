@@ -2,7 +2,8 @@
 // The server is the only source of truth: clients send intents, the room
 // applies them and the caller broadcasts the new state.
 
-import { isLevel, isSet, parseKey, tileOf, type Level } from "../shared/questions";
+import { boardOf, isLevel, isSet, parseKey, tileIn, type Category, type Level } from "../shared/questions";
+import type { CustomSet } from "../shared/custom";
 import { ANSWER_SECS_DEFAULT, ANSWER_SECS_MAX, GAME_MINUTES_MAX, INTRO_SECONDS, MAX_PLAYERS, NAME_MAX, type Phase, type RoomState } from "../shared/protocol";
 
 /** Timing knobs. Tests shrink these so a "minute" takes milliseconds. */
@@ -53,6 +54,8 @@ export class Room {
     board: string;
   } = null;
   private undoneCount = 0;
+  /** A set someone made, played instead of the built-in level and set. */
+  custom: null | { code: string; name: string; board: Category[] } = null;
   /** Seconds a player gets to answer after buzzing. 0 means no limit. */
   answerSecs = ANSWER_SECS_DEFAULT;
   private turnTimer: ReturnType<typeof setTimeout> | undefined;
@@ -112,6 +115,7 @@ export class Room {
         playerId: this.lastJudge.playerId, correct: this.lastJudge.correct,
         points: this.lastJudge.points, sips: this.lastJudge.sips, timedOut: this.lastJudge.timedOut,
       },
+      custom: this.custom && { code: this.custom.code, name: this.custom.name },
       answerSecs: this.answerSecs,
       turn: this.turnTotal > 0 && this.current?.buzzer
         ? {
@@ -368,7 +372,7 @@ export class Room {
   }
 
   open(k: unknown): boolean {
-    if (this.phase !== "playing" || this.paused || !parseKey(k)) return false;
+    if (this.phase !== "playing" || this.paused || !parseKey(k) || !this.tileAt(k)) return false;
     this.stopTurn();
     this.current = { k: k as string, revealed: false, buzzOpen: true, buzzer: null, lockedOut: [], rightBy: null, queue: [] };
     this.lastJudge = null;
@@ -397,20 +401,42 @@ export class Room {
     return true;
   }
 
+  /** The board being played: a custom set if the host picked one, otherwise the built-in level and set. */
+  board(): Category[] {
+    return this.custom?.board ?? boardOf(this.level, this.set);
+  }
+
+  tileAt(k: unknown) {
+    return tileIn(this.board(), k);
+  }
+
   tile() {
-    return this.current ? tileOf(this.level, this.set, this.current.k) : null;
+    return this.current ? this.tileAt(this.current.k) : null;
   }
 
   /** Switch difficulty and/or question set. The board starts fresh; scores and sips stay. */
   setBoard(level: unknown, set: unknown = 1): boolean {
     if (!isLevel(level)) return false;
     const n = isSet(level, set) ? set : 1;
-    if (level === this.level && n === this.set) return false;
+    if (level === this.level && n === this.set && !this.custom) return false;
     this.level = level;
     this.set = n;
+    this.custom = null;
     this.lastJudge = null;
     this.used = {};
     this.stopTurn();
+    this.current = null;
+    this.penalty = null;
+    return true;
+  }
+
+  /** Play a set someone made. Like switching set: a fresh board, and scores and sips stay. */
+  setCustom(code: string, set: CustomSet): boolean {
+    if (this.custom?.code === code && this.custom.name === set.name && this.custom.board === set.categories) return false;
+    this.custom = { code, name: set.name, board: set.categories };
+    this.lastJudge = null;
+    this.stopTurn();
+    this.used = {};
     this.current = null;
     this.penalty = null;
     return true;

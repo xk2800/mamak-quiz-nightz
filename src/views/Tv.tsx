@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { boardLabel, useBoard } from "../customSets";
 import { TurnClock } from "../components/TurnClock";
 import { useLinger } from "../useLinger";
 import { useFlip } from "../useFlip";
@@ -7,7 +8,7 @@ import QRCode from "qrcode";
 import { Board, sipText } from "../components/Board";
 import { COLOURS, ConnBadge, Message, fullscreen } from "../components/common";
 import { useRoom } from "../useRoom";
-import { LEVEL_NAMES, tileOf } from "../../shared/questions";
+import { tileIn } from "../../shared/questions";
 import { HowTo } from "../components/HowTo";
 import { usePenalty } from "../usePenalty";
 import { useCountdown, useGameClock } from "../useCountdown";
@@ -111,6 +112,7 @@ export function Tv({ code }: { code: string }) {
   const scoresRef = useFlip<HTMLDivElement>(order);
   // The open question, kept for a moment after it closes so it can slide away.
   const overlay = useLinger(state?.current ?? null);
+  const board = useBoard(state);
 
   useEffect(() => {
     QRCode.toDataURL(joinUrl, { margin: 1, width: 360, color: { dark: "#2a160d", light: "#f4e3c3" } }).then(setQr).catch(() => setQr(""));
@@ -125,7 +127,7 @@ export function Tv({ code }: { code: string }) {
 
   const cur = state.current;
   const oc = overlay.shown;
-  const okey = oc ? tileOf(state.level, state.set, oc.k) : null;
+  const okey = oc ? tileIn(board, oc.k) : null;
   const oq = okey?.q ?? null;
   const name = (id: string | null) => state.players.find((p) => p.id === id)?.name ?? "";
   const top = winners(state.players);
@@ -136,7 +138,7 @@ export function Tv({ code }: { code: string }) {
       <ScoreToasts state={state} big />
       <header className="top">
         <span className="logo">Mamak Quiz Night</span>
-        <span className="lvl">{LEVEL_NAMES[state.level]} · Set {state.set}</span>
+        <span className="lvl">{boardLabel(state)}</span>
         {state.phase === "playing" && <Clock clock={clock} />}
         {state.phase === "playing" && <span className="joincorner">Late? Join at {location.host}/play with code <b>{code}</b></span>}
         <div className="topright">
@@ -180,7 +182,9 @@ export function Tv({ code }: { code: string }) {
         <main className="lobby one enter" key="over"><FinalScores players={state.players} /></main>
       ) : (
         <main className="tvmain live enter" key="playing">
-          <Board key={`${state.level}-${state.set}`} level={state.level} set={state.set} used={state.used} animate />
+          {board
+            ? <Board key={state.custom ? `c-${state.custom.code}` : `${state.level}-${state.set}`} categories={board} used={state.used} animate />
+            : <p className="note big">Loading the questions…</p>}
         </main>
       )}
       {state.phase !== "over" && <div className="tvscores" ref={scoresRef}>

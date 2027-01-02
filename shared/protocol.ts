@@ -64,6 +64,8 @@ export interface RoomState {
   phoneQuestions: boolean;
   /** The latest wrong answer, so the TV and that player's phone can say "take your sips". */
   penalty: null | { id: number; playerId: string; sips: number; timedOut: boolean };
+  /** A question set someone made, when the host picked one instead of a built-in set. */
+  custom: null | { code: string; name: string };
   /** Seconds a player gets to answer after their buzz, set by the host. 0 means no limit. */
   answerSecs: number;
   /** The answering player's time, or null when nobody is on the clock. */
@@ -95,6 +97,7 @@ export type ClientMsg =
   | { t: "phoneQuestions"; on: boolean }
   | { t: "undo" }
   | { t: "answerTime"; secs: number }
+  | { t: "useSet"; code: string }
   | { t: "moreTime"; secs: number }
   | { t: "soundTest" }
   // tv only: whether this screen's browser is allowed to play sound
@@ -105,7 +108,7 @@ export type ServerMsg =
   | { t: "created"; code: string; token: string }
   | { t: "joined"; role: Role; code: string; token: string; playerId?: string }
   | { t: "state"; state: RoomState }
-  | { t: "error"; code: "no_room" | "bad_token" | "room_full" | "bad_name" | "bad_msg"; message: string };
+  | { t: "error"; code: "no_room" | "bad_token" | "room_full" | "bad_name" | "bad_msg" | "no_set"; message: string };
 
 export const MAX_PLAYERS = 12;
 export const NAME_MAX = 20;

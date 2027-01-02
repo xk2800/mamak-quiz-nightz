@@ -129,9 +129,14 @@ export function Make({ code }: { code?: string }) {
     rememberSet({ code: r.code, name: checked.set.name, ...(r.editKey ? { editKey: r.editKey } : {}) });
     const upToDate = rev.current === sent; // no edits came in while it saved
     // Edits that came in while saving are kept under the set's code before any older draft goes.
-    if (!upToDate) store.set(draftKey(r.code), JSON.stringify(latest.current));
-    // The work now lives under the set's code, so the new-set draft is done with.
-    if (ownsDraft.current) { store.del(DRAFT); ownsDraft.current = false; }
+    let kept = true;
+    if (!upToDate) {
+      const text = JSON.stringify(latest.current);
+      store.set(draftKey(r.code), text);
+      kept = store.get(draftKey(r.code)) === text; // false if the browser's storage is full
+    }
+    // The work now lives under the set's code, so the new-set draft is done with, once that's safely written.
+    if (ownsDraft.current && kept) { store.del(DRAFT); ownsDraft.current = false; }
     if (upToDate) {
       setDirty(false);
       store.del(draftKey(r.code));

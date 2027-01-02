@@ -5,6 +5,8 @@ import { deleteSet, editKeyFor, fetchSet, forgetSet, rememberSet, saveSet, uploa
 import { store } from "../storage";
 
 const DRAFT = "mq-draft";
+/** Where unsaved work is kept: one place for a new set, and one per saved set's code. */
+const draftKey = (code?: string) => (code ? `${DRAFT}-${code}` : DRAFT);
 
 // Each category column gets an id that stays with it when columns move, so a
 // picture that finishes uploading lands in the column it was added to.
@@ -13,8 +15,8 @@ const newIds = (n: number) => Array.from({ length: n }, () => nextId++);
 type Doc = { set: CustomSet; ids: number[] };
 const docOf = (set: CustomSet): Doc => ({ set, ids: newIds(set.categories.length) });
 
-function loadDraft(): CustomSet | null {
-  try { const d = JSON.parse(store.get(DRAFT) ?? "null"); return d && Array.isArray(d.categories) ? d : null; } catch { return null; }
+function loadDraft(key = DRAFT): CustomSet | null {
+  try { const d = JSON.parse(store.get(key) ?? "null"); return d && Array.isArray(d.categories) ? d : null; } catch { return null; }
 }
 
 /**
@@ -50,13 +52,19 @@ export function Make({ code }: { code?: string }) {
     if (!code) return;
     fetchSet(code).then((s) => {
       setLoading(false);
-      if (s) setDoc(docOf(structuredClone(s)));
-      else setLoadErr(`There's no question set with the code ${code}.`);
+      if (!s) { setLoadErr(`There's no question set with the code ${code}.`); return; }
+      // Unsaved changes from last time on this browser win over the saved copy.
+      const unsaved = loadDraft(draftKey(code));
+      if (unsaved) {
+        setDoc(docOf(unsaved));
+        setDirty(true);
+        setNotes(["Brought back changes you hadn't saved yet. Save to keep them."]);
+      } else setDoc(docOf(structuredClone(s)));
     });
   }, [code]);
 
-  // Keep a new set's work safe across a refresh.
-  useEffect(() => { if (!setCode && dirty) store.set(DRAFT, JSON.stringify(set)); }, [set, setCode, dirty]);
+  // Keep unsaved work safe across a refresh, for a new set and a saved one alike.
+  useEffect(() => { if (dirty) store.set(draftKey(setCode), JSON.stringify(set)); }, [set, setCode, dirty]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
@@ -117,9 +125,12 @@ export function Make({ code }: { code?: string }) {
     forgetSet(r.code);
     rememberSet({ code: r.code, name: checked.set.name, ...(r.editKey ? { editKey: r.editKey } : {}) });
     const upToDate = rev.current === sent; // no edits came in while it saved
+    // The work now lives under the set's code, so the new-set draft is done with.
+    if (ownsDraft.current) { store.del(DRAFT); ownsDraft.current = false; }
     if (upToDate) {
       setDirty(false);
-      if (ownsDraft.current) store.del(DRAFT);
+      store.del(draftKey(r.code));
+      if (setCode) store.del(draftKey(setCode));
     }
     setSaved({ code: r.code, copy: !!setCode && r.code !== setCode, behind: !upToDate });
     if (r.code !== setCode) {
@@ -137,6 +148,7 @@ export function Make({ code }: { code?: string }) {
     setDelArmed(false);
     if (!r.ok) { setProblems([r.message]); return; }
     setDirty(false);
+    store.del(draftKey(mine.code));
     setDeleted(mine.code);
   };
 

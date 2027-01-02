@@ -31,6 +31,9 @@ export function Make({ code }: { code?: string }) {
   const mine = setCode && editKey ? { code: setCode, editKey } : undefined;
   const [doc, setDoc] = useState<Doc>(() => docOf(code ? blankSet() : loadDraft() ?? blankSet()));
   const { set, ids } = doc;
+  // The set as it stands now, for code that runs after an await.
+  const latest = useRef(set);
+  latest.current = set;
   // Counts every change, so a save can tell whether more edits came in while it ran.
   const rev = useRef(0);
   // Only an editor that started on a new set owns the saved new-set draft.
@@ -125,6 +128,8 @@ export function Make({ code }: { code?: string }) {
     forgetSet(r.code);
     rememberSet({ code: r.code, name: checked.set.name, ...(r.editKey ? { editKey: r.editKey } : {}) });
     const upToDate = rev.current === sent; // no edits came in while it saved
+    // Edits that came in while saving are kept under the set's code before any older draft goes.
+    if (!upToDate) store.set(draftKey(r.code), JSON.stringify(latest.current));
     // The work now lives under the set's code, so the new-set draft is done with.
     if (ownsDraft.current) { store.del(DRAFT); ownsDraft.current = false; }
     if (upToDate) {

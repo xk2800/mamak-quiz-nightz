@@ -3,6 +3,7 @@
 // applies them and the caller broadcasts the new state.
 
 import { boardOf, isLevel, isSet, parseKey, tileIn, type Category, type Level } from "../shared/questions";
+import { createHash } from "node:crypto";
 import type { CustomSet } from "../shared/custom";
 import { ANSWER_SECS_DEFAULT, ANSWER_SECS_MAX, GAME_MINUTES_MAX, INTRO_SECONDS, MAX_PLAYERS, NAME_MAX, type Phase, type RoomState } from "../shared/protocol";
 
@@ -55,7 +56,10 @@ export class Room {
   } = null;
   private undoneCount = 0;
   /** A set someone made, played instead of the built-in level and set. */
-  custom: null | { code: string; name: string; board: Category[] } = null;
+  /** The custom set being played, kept as it was when the host picked it, so an edit doesn't change a game under way. */
+  custom: null | { code: string; name: string; board: Category[]; rev: string } = null;
+  /** Goes up each time the host picks a board, so a slow load can tell it was overtaken. */
+  selection = 0;
   /** Seconds a player gets to answer after buzzing. 0 means no limit. */
   answerSecs = ANSWER_SECS_DEFAULT;
   private turnTimer: ReturnType<typeof setTimeout> | undefined;
@@ -115,7 +119,7 @@ export class Room {
         playerId: this.lastJudge.playerId, correct: this.lastJudge.correct,
         points: this.lastJudge.points, sips: this.lastJudge.sips, timedOut: this.lastJudge.timedOut,
       },
-      custom: this.custom && { code: this.custom.code, name: this.custom.name },
+      custom: this.custom && { code: this.custom.code, name: this.custom.name, rev: this.custom.rev },
       answerSecs: this.answerSecs,
       turn: this.turnTotal > 0 && this.current?.buzzer
         ? {
@@ -418,6 +422,7 @@ export class Room {
   setBoard(level: unknown, set: unknown = 1): boolean {
     if (!isLevel(level)) return false;
     const n = isSet(level, set) ? set : 1;
+    this.selection++;
     if (level === this.level && n === this.set && !this.custom) return false;
     this.level = level;
     this.set = n;
@@ -432,8 +437,9 @@ export class Room {
 
   /** Play a set someone made. Like switching set: a fresh board, and scores and sips stay. */
   setCustom(code: string, set: CustomSet): boolean {
-    if (this.custom?.code === code && this.custom.name === set.name && this.custom.board === set.categories) return false;
-    this.custom = { code, name: set.name, board: set.categories };
+    const rev = createHash("sha256").update(JSON.stringify(set)).digest("hex").slice(0, 12);
+    if (this.custom?.code === code && this.custom.rev === rev) return false;
+    this.custom = { code, name: set.name, board: set.categories, rev };
     this.lastJudge = null;
     this.stopTurn();
     this.used = {};

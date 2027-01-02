@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import { blankSet, checkSet, csvToDraft, isPicture, parseCsv, setToCsv, type CustomSet } from "../shared/custom";
-import { tabsToCsv } from "../src/views/Make";
+import { blankSet, checkSet, csvToDraft, isPicture, parseCsv, setToCsv, tabsToCsv, type CustomSet } from "../shared/custom";
 import { imageKind } from "../server/setStore";
 
 const full = (): CustomSet => ({
@@ -67,4 +66,39 @@ test("uploads are recognised by their first bytes", () => {
   expect(imageKind(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]))).toBe("png");
   expect(imageKind(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("jpg");
   expect(imageKind(new TextEncoder().encode("<svg onload=alert(1)>"))).toBeNull();
+});
+
+test("exported text that looks like a formula stays plain text, and comes back unchanged", () => {
+  const set = blankSet(1);
+  set.name = "Tricky";
+  set.categories[0].t = "=Maths";
+  set.categories[0].q[0] = ["=1+1", "-5", "", ];
+  set.categories[0].q[1] = ["@home?", "+60 12", ""];
+  const csv = setToCsv(set);
+  expect(csv).toContain("'=Maths");
+  expect(csv).toContain("'=1+1");
+  expect(csv).toContain(",-5,"); // a plain number is left alone
+  expect(csv).toContain("'@home?");
+  const back = csvToDraft(csv, "Tricky").set;
+  expect(back.categories[0].t).toBe("=Maths");
+  expect(back.categories[0].q[0].slice(0, 2)).toEqual(["=1+1", "-5"]);
+  expect(back.categories[0].q[1].slice(0, 2)).toEqual(["@home?", "+60 12"]);
+});
+
+test("two categories with the same name are refused, so a spreadsheet can't merge them", () => {
+  const set = blankSet(2);
+  set.name = "Dupes";
+  set.categories.forEach((c) => { c.t = "Food"; c.q = c.q.map(() => ["Q", "A", ""]); });
+  set.categories[1].t = "food ";
+  const r = checkSet(set);
+  expect(r.ok).toBe(false);
+  if (!r.ok) expect(r.problems).toContain('Two categories are both called "food". Give each its own name.');
+});
+
+test("pasted cells keep a line break or quotes inside a quoted cell", () => {
+  const csv = tabsToCsv('category\tquestion\tanswer\nX\t"Who\nnow?"\tYes\nX\t"Say ""hi"""\tOk');
+  const { set } = csvToDraft(csv);
+  expect(set.categories).toHaveLength(1);
+  expect(set.categories[0].q[0].slice(0, 2)).toEqual(["Who\nnow?", "Yes"]);
+  expect(set.categories[0].q[1].slice(0, 2)).toEqual(['Say "hi"', "Ok"]);
 });

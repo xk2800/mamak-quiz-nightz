@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { POINTS, type Category, type Question } from "../../shared/questions";
-import { CUSTOM_LIMITS, blankCategory, blankSet, checkSet, csvToDraft, isPicture, setToCsv, type CustomSet } from "../../shared/custom";
-import { fetchSet, forgetSet, mySets, rememberSet, saveSet, uploadImage } from "../customSets";
+import { CUSTOM_LIMITS, blankCategory, blankSet, checkSet, csvToDraft, duplicateTitle, isPicture, setToCsv, tabsToCsv, type CustomSet } from "../../shared/custom";
+import { editKeyFor, fetchSet, forgetSet, rememberSet, saveSet, uploadImage } from "../customSets";
 import { store } from "../storage";
 
 const DRAFT = "mq-draft";
+
+// Each category column gets an id that stays with it when columns move, so a
+// picture that finishes uploading lands in the column it was added to.
+let nextId = 1;
+const newIds = (n: number) => Array.from({ length: n }, () => nextId++);
+type Doc = { set: CustomSet; ids: number[] };
+const docOf = (set: CustomSet): Doc => ({ set, ids: newIds(set.categories.length) });
 
 function loadDraft(): CustomSet | null {
   try { const d = JSON.parse(store.get(DRAFT) ?? "null"); return d && Array.isArray(d.categories) ? d : null; } catch { return null; }
@@ -18,14 +25,20 @@ function loadDraft(): CustomSet | null {
 export function Make({ code }: { code?: string }) {
   // The set's code once it's saved. It changes after the first save, or after saving a copy.
   const [setCode, setSetCode] = useState(code);
-  const mine = setCode ? mySets().find((s) => s.code === setCode) : undefined;
-  const [set, setSet] = useState<CustomSet>(() => (code ? blankSet() : loadDraft() ?? blankSet()));
+  const editKey = setCode ? editKeyFor(setCode) : undefined;
+  const mine = setCode && editKey ? { code: setCode, editKey } : undefined;
+  const [doc, setDoc] = useState<Doc>(() => docOf(code ? blankSet() : loadDraft() ?? blankSet()));
+  const { set, ids } = doc;
+  // Counts every change, so a save can tell whether more edits came in while it ran.
+  const rev = useRef(0);
+  // Only an editor that started on a new set owns the saved new-set draft.
+  const ownsDraft = useRef(!code);
   const [loading, setLoading] = useState(!!code);
   const [loadErr, setLoadErr] = useState("");
   const [notes, setNotes] = useState<string[]>([]);
   const [problems, setProblems] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<{ code: string; copy: boolean } | null>(null);
+  const [saved, setSaved] = useState<{ code: string; copy: boolean; behind?: boolean } | null>(null);
   const [dirty, setDirty] = useState(false);
   const [paste, setPaste] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -34,7 +47,7 @@ export function Make({ code }: { code?: string }) {
     if (!code) return;
     fetchSet(code).then((s) => {
       setLoading(false);
-      if (s) setSet(structuredClone(s));
+      if (s) setDoc(docOf(structuredClone(s)));
       else setLoadErr(`There's no question set with the code ${code}.`);
     });
   }, [code]);
@@ -48,20 +61,29 @@ export function Make({ code }: { code?: string }) {
     return () => removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  const change = (f: (s: CustomSet) => void) => {
-    setSet((old) => { const s = structuredClone(old); f(s); return s; });
+  const change = (f: (s: CustomSet, ids: number[]) => void) => {
+    setDoc((old) => { const s = structuredClone(old.set); const ids = [...old.ids]; f(s, ids); return { set: s, ids }; });
+    rev.current++;
     setDirty(true);
     setSaved(null);
   };
-  const setQ = (ci: number, r: number, i: number, v: string | undefined) => change((s) => {
+  /** Change one card, found by its column's id. Does nothing if that column was removed. */
+  const setQ = (id: number, r: number, i: number, v: string | undefined) => change((s, ids) => {
+    const ci = ids.indexOf(id);
+    if (ci < 0) return;
     const q = [...s.categories[ci].q[r]] as Question;
     if (i === 3) { if (v) q[3] = v; else q.length = 3; } else q[i] = v ?? "";
     s.categories[ci].q[r] = q;
   });
+  const onCat = (id: number, f: (s: CustomSet, ci: number, ids: number[]) => void) => change((s, ids) => {
+    const ci = ids.indexOf(id);
+    if (ci >= 0) f(s, ci, ids);
+  });
 
   const importCsv = (text: string) => {
     const { set: draft, notes } = csvToDraft(text, set.name);
-    setSet(draft);
+    setDoc(docOf(draft));
+    rev.current++;
     setNotes(notes.length ? notes : ["Imported. Check the board below, then save."]);
     setProblems([]);
     setDirty(true);
@@ -70,6 +92,8 @@ export function Make({ code }: { code?: string }) {
   };
 
   const download = () => {
+    const dup = duplicateTitle(set.categories);
+    if (dup) { setProblems([`Two categories are both called "${dup}". Give each its own name first, so the spreadsheet keeps them apart.`]); return; }
     const blob = new Blob([setToCsv(set)], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -83,14 +107,18 @@ export function Make({ code }: { code?: string }) {
     if (!checked.ok) { setProblems(checked.problems); return; }
     setSaving(true);
     setProblems([]);
+    const sent = rev.current;
     const r = await saveSet(checked.set, mine?.code, mine?.editKey);
     setSaving(false);
     if (!r.ok) { setProblems(r.problems); return; }
     forgetSet(r.code);
     rememberSet({ code: r.code, name: checked.set.name, ...(r.editKey ? { editKey: r.editKey } : {}) });
-    setDirty(false);
-    store.del(DRAFT);
-    setSaved({ code: r.code, copy: !!setCode && r.code !== setCode });
+    const upToDate = rev.current === sent; // no edits came in while it saved
+    if (upToDate) {
+      setDirty(false);
+      if (ownsDraft.current) store.del(DRAFT);
+    }
+    setSaved({ code: r.code, copy: !!setCode && r.code !== setCode, behind: !upToDate });
     if (r.code !== setCode) {
       setSetCode(r.code);
       history.replaceState(null, "", `/make/${r.code}`); // a refresh reopens this set, without reloading the page now
@@ -133,6 +161,7 @@ export function Make({ code }: { code?: string }) {
           <div className="savedbox" role="status">
             <p>Saved{saved.copy ? " as your own copy" : ""}. Your set code is <b className="bigcode">{saved.code}</b></p>
             <p className="note">In your room's lobby, type this code under Your own questions and press Play this set. Friends can use the same code to play it or make their own copy.</p>
+            {saved.behind && <p className="err">You changed something while it was saving. Press Save again to keep those changes.</p>}
           </div>
         )}
         {problems.length > 0 && (
@@ -152,16 +181,24 @@ export function Make({ code }: { code?: string }) {
       </header>
 
       <div className="makegrid" style={{ "--cols": set.categories.length + (set.categories.length < CUSTOM_LIMITS.categories ? 1 : 0) } as React.CSSProperties}>
-        {set.categories.map((c, ci) => (
-          <CategoryColumn key={ci} c={c} ci={ci} total={set.categories.length}
-            onTitle={(v) => change((s) => { s.categories[ci].t = v; })}
-            onSub={(v) => change((s) => { s.categories[ci].s = v; })}
-            onRemove={() => change((s) => { s.categories.splice(ci, 1); })}
-            onMove={(d) => change((s) => { const [x] = s.categories.splice(ci, 1); s.categories.splice(ci + d, 0, x); })}
-            setQ={(r, i, v) => setQ(ci, r, i, v)} />
-        ))}
+        {set.categories.map((c, ci) => {
+          const id = ids[ci];
+          return (
+            <CategoryColumn key={id} c={c} ci={ci} total={set.categories.length}
+              onTitle={(v) => onCat(id, (s, i) => { s.categories[i].t = v; })}
+              onSub={(v) => onCat(id, (s, i) => { s.categories[i].s = v; })}
+              onRemove={() => onCat(id, (s, i, ids) => { s.categories.splice(i, 1); ids.splice(i, 1); })}
+              onMove={(d) => onCat(id, (s, i, ids) => {
+                const to = i + d;
+                if (to < 0 || to >= s.categories.length) return;
+                const [x] = s.categories.splice(i, 1); s.categories.splice(to, 0, x);
+                const [y] = ids.splice(i, 1); ids.splice(to, 0, y);
+              })}
+              setQ={(r, i, v) => setQ(id, r, i, v)} />
+          );
+        })}
         {set.categories.length < CUSTOM_LIMITS.categories && (
-          <button className="addcat" onClick={() => change((s) => { s.categories.push(blankCategory()); })}>+ Add a category</button>
+          <button className="addcat" onClick={() => change((s, ids) => { s.categories.push(blankCategory()); ids.push(...newIds(1)); })}>+ Add a category</button>
         )}
       </div>
     </main>
@@ -226,11 +263,4 @@ function TierCard({ pts, q, onChange }: { pts: number; q: Question; onChange: (i
       {err && <p className="err">{err}</p>}
     </div>
   );
-}
-
-/** Cells copied from a spreadsheet arrive separated by tabs; turn them into CSV. CSV passes through. */
-export function tabsToCsv(text: string): string {
-  const first = text.split(/\r?\n/, 1)[0] ?? "";
-  if (!first.includes("\t")) return text;
-  return text.split(/\r?\n/).map((line) => line.split("\t").map((v) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(",")).join("\n");
 }

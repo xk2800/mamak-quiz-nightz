@@ -58,8 +58,9 @@ export class SetStore {
     const hit = this.cache.get(code);
     if (hit) return hit;
     const s = await this.read(code);
-    if (s) this.cache.set(code, s.set);
-    return s?.set ?? null;
+    // A save may have landed while the file was being read; keep the newer set it cached.
+    if (s && !this.cache.has(code)) this.cache.set(code, s.set);
+    return this.cache.get(code) ?? s?.set ?? null;
   }
 
   /**

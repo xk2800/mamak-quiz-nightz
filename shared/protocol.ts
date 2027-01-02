@@ -65,7 +65,7 @@ export interface RoomState {
   /** The latest wrong answer, so the TV and that player's phone can say "take your sips". */
   penalty: null | { id: number; playerId: string; sips: number; timedOut: boolean };
   /** A question set someone made, when the host picked one instead of a built-in set. */
-  custom: null | { code: string; name: string };
+  custom: null | { code: string; name: string; rev: string };
   /** Seconds a player gets to answer after their buzz, set by the host. 0 means no limit. */
   answerSecs: number;
   /** The answering player's time, or null when nobody is on the clock. */

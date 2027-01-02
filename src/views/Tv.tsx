@@ -112,7 +112,7 @@ export function Tv({ code }: { code: string }) {
   const scoresRef = useFlip<HTMLDivElement>(order);
   // The open question, kept for a moment after it closes so it can slide away.
   const overlay = useLinger(state?.current ?? null);
-  const board = useBoard(state);
+  const { board, failed: boardFailed } = useBoard(state);
 
   useEffect(() => {
     QRCode.toDataURL(joinUrl, { margin: 1, width: 360, color: { dark: "#2a160d", light: "#f4e3c3" } }).then(setQr).catch(() => setQr(""));
@@ -183,8 +183,8 @@ export function Tv({ code }: { code: string }) {
       ) : (
         <main className="tvmain live enter" key="playing">
           {board
-            ? <Board key={state.custom ? `c-${state.custom.code}` : `${state.level}-${state.set}`} categories={board} used={state.used} animate />
-            : <p className="note big">Loading the questions…</p>}
+            ? <Board key={state.custom ? `c-${state.custom.code}-${state.custom.rev}` : `${state.level}-${state.set}`} categories={board} used={state.used} animate />
+            : <p className="note big">{boardFailed ? "Couldn't load the questions. Trying again…" : "Loading the questions…"}</p>}
         </main>
       )}
       {state.phase !== "over" && <div className="tvscores" ref={scoresRef}>

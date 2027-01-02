@@ -50,7 +50,7 @@ export function Play({ code }: { code: string }) {
     }
   };
   const { state, status, error, send } = useRoom({ join, onMessage });
-  const board = useBoard(state);
+  const { board, failed: boardFailed } = useBoard(state);
   const penalty = usePenalty(state?.penalty ?? null);
   const secsLeft = useCountdown(state?.countdown ?? null);
   const clock = useGameClock(state?.clock ?? null);
@@ -182,6 +182,7 @@ export function Play({ code }: { code: string }) {
         <div><span className="sc">{self.sips}</span><small>{self.sips === 1 ? "sip" : "sips"} taken</small></div>
       </div>
       <p className="standing" role="status">{standing}</p>
+      {cur && !key && boardFailed && <p className="pq">Couldn't load this question here, so look at the TV. Trying again…</p>}
       {cur && key && (state.phoneQuestions ? (
         <p className="pq"><b>{key.cat.t} · {key.points}</b>{key.q[3] ? <img className="ppic" src={key.q[3]} alt="Picture clue" /> : null}{key.q[0]}</p>
       ) : (

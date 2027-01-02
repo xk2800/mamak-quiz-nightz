@@ -22,19 +22,46 @@ export function fetchSet(code: string): Promise<CustomSet | null> {
 /** Forget a cached set, after it was saved again. */
 export function forgetSet(code: string) { loaded.delete(code); }
 
-/** The board the room is playing: a custom set once it has loaded, or the built-in level and set. */
-export function useBoard(state: RoomState | null): Category[] | null {
-  const code = state?.custom?.code ?? null;
-  const [custom, setCustom] = useState<{ code: string; board: Category[] } | null>(null);
+export type BoardLoad = { board: Category[] | null; failed: boolean };
+
+/**
+ * The board the room is playing. A custom set comes from the room itself, as the
+ * host picked it, so every screen shows the same questions even if the set is
+ * edited later. A failed load tries again by itself, a little slower each time.
+ */
+export function useBoard(state: RoomState | null): BoardLoad {
+  const room = state?.code ?? null;
+  const rev = state?.custom?.rev ?? null;
+  const want = room && rev ? `${room}/${rev}` : null;
+  const [got, setGot] = useState<{ key: string; board: Category[] } | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (!code) return;
+    if (!want || !room) return;
     let live = true;
-    fetchSet(code).then((s) => { if (live && s) setCustom({ code, board: s.categories }); });
-    return () => { live = false; };
-  }, [code]);
-  if (!state) return null;
-  if (!code) return boardOf(state.level, state.set);
-  return custom?.code === code ? custom.board : null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setFailed(false);
+    const load = (tries: number) => {
+      fetch(`/api/rooms/${room}/board`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((b: { rev?: string; categories?: Category[] } | null) => {
+          if (!live) return;
+          if (b?.rev === rev && Array.isArray(b.categories)) { setGot({ key: want, board: b.categories }); setFailed(false); return; }
+          // A newer pick arrives as a new room state, which starts a new load.
+          if (b?.rev && b.rev !== rev) return;
+          throw new Error("load");
+        })
+        .catch(() => {
+          if (!live) return;
+          setFailed(true);
+          timer = setTimeout(() => load(tries + 1), Math.min(15_000, 2_000 * 2 ** tries));
+        });
+    };
+    load(0);
+    return () => { live = false; clearTimeout(timer); };
+  }, [want, room, rev]);
+  if (!state) return { board: null, failed: false };
+  if (!want) return { board: boardOf(state.level, state.set), failed: false };
+  return got?.key === want ? { board: got.board, failed: false } : { board: null, failed };
 }
 
 /** What to call the board being played, like "Medium · Set 3" or a custom set's name. */
@@ -59,21 +86,31 @@ export async function saveSet(set: CustomSet, code?: string, editKey?: string): 
   }
 }
 
-/** Shrink a big photo so it fits the 2 MB limit, keeping it sharp enough for a TV. */
-async function shrink(file: File): Promise<Blob> {
-  if (file.size <= 1.8 * 1024 * 1024 || file.type === "image/gif") return file;
+const IMAGE_LIMIT = 2 * 1024 * 1024; // the server's limit
+const TOO_BIG = "Pictures can be up to 2 MB. Try a smaller one.";
+
+/** Shrink a big photo so it fits the 2 MB limit, keeping it sharp enough for a TV. Null if it still won't fit. */
+async function shrink(file: File): Promise<Blob | null> {
+  if (file.size <= 1.8 * 1024 * 1024) return file;
+  if (file.type === "image/gif") return null; // shrinking would lose the animation
   const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bmp.width * scale);
-  canvas.height = Math.round(bmp.height * scale);
-  canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  return await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("shrink"))), "image/jpeg", 0.85));
+  // Try smaller sizes and lower quality until it fits.
+  for (const [side, quality] of [[1920, 0.85], [1920, 0.7], [1600, 0.7], [1280, 0.65], [1024, 0.6]] as const) {
+    const scale = Math.min(1, side / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", quality));
+    if (blob && blob.size <= IMAGE_LIMIT) return blob;
+  }
+  return null;
 }
 
 export async function uploadImage(file: File): Promise<{ ok: true; url: string } | { ok: false; message: string }> {
   try {
     const body = await shrink(file);
+    if (!body || body.size > IMAGE_LIMIT) return { ok: false, message: TOO_BIG };
     const r = await fetch("/api/images", { method: "POST", body });
     const b = await r.json().catch(() => ({}));
     return r.ok ? { ok: true, url: b.url } : { ok: false, message: b.message ?? "The picture couldn't be uploaded." };
@@ -86,22 +123,42 @@ export async function uploadImage(file: File): Promise<{ ok: true; url: string }
 
 export interface MySet { code: string; name: string; editKey?: string }
 const MINE = "mq-my-sets";
+// Edit keys live apart from the list, which only keeps the 50 newest, so an older set stays editable.
+const KEYS = "mq-edit-keys";
 
-export function mySets(): MySet[] {
+function editKeys(): Record<string, string> {
   try {
-    const x = JSON.parse(store.get(MINE) ?? "[]");
-    return Array.isArray(x) ? x.filter((s) => s && typeof s.code === "string" && typeof s.name === "string") : [];
+    const x = JSON.parse(store.get(KEYS) ?? "{}");
+    return x && typeof x === "object" && !Array.isArray(x) ? x : {};
   } catch {
-    return [];
+    return {};
   }
 }
 
+export function mySets(): MySet[] {
+  let list: MySet[] = [];
+  try {
+    const x = JSON.parse(store.get(MINE) ?? "[]");
+    list = Array.isArray(x) ? x.filter((s) => s && typeof s.code === "string" && typeof s.name === "string") : [];
+  } catch { /* start fresh */ }
+  const keys = editKeys();
+  return list.map((s) => (keys[s.code] ? { ...s, editKey: keys[s.code] } : s));
+}
+
+/** The edit key for a set made on this browser, even one that has dropped off the list. */
+export function editKeyFor(code: string): string | undefined {
+  return editKeys()[code] ?? mySets().find((s) => s.code === code)?.editKey;
+}
+
 export function rememberSet(s: MySet) {
-  const rest = mySets().filter((x) => x.code !== s.code);
-  const old = mySets().find((x) => x.code === s.code);
-  store.set(MINE, JSON.stringify([{ ...old, ...s }, ...rest].slice(0, 50)));
+  const list = mySets();
+  const old = list.find((x) => x.code === s.code);
+  const editKey = s.editKey ?? old?.editKey;
+  if (editKey) store.set(KEYS, JSON.stringify({ ...editKeys(), [s.code]: editKey }));
+  const rest = list.filter((x) => x.code !== s.code).map(({ editKey: _k, ...x }) => x);
+  store.set(MINE, JSON.stringify([{ code: s.code, name: s.name }, ...rest].slice(0, 50)));
 }
 
 export function forgetMySet(code: string) {
-  store.set(MINE, JSON.stringify(mySets().filter((x) => x.code !== code)));
+  store.set(MINE, JSON.stringify(mySets().filter((x) => x.code !== code).map(({ editKey: _k, ...x }) => x)));
 }

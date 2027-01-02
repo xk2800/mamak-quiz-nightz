@@ -25,7 +25,7 @@ export function Host({ code }: { code: string }) {
   const token = useMemo(() => store.get(hostKey(code)), [code]);
   const join = token ? ({ t: "join", code, role: "host", token } as const) : null;
   const { state, status, error, send } = useRoom({ join });
-  const board = useBoard(state);
+  const { board, failed: boardFailed } = useBoard(state);
   // Remember which set this browser has hosted, so the next game starts on a fresh one.
   const boardKey = state ? (state.custom ? `c-${state.custom.code}` : `${state.level}-${state.set}`) : "";
   const [historyVersion, setHistoryVersion] = useState(0);
@@ -201,7 +201,7 @@ export function Host({ code }: { code: string }) {
           </>
         ) : (
           <>
-            {board ? <Board categories={board} used={state.used} onPick={(k) => send({ t: "open", k })} /> : <p className="note">Loading the questions…</p>}
+            {board ? <Board categories={board} used={state.used} onPick={(k) => send({ t: "open", k })} /> : <p className={boardFailed ? "err" : "note"}>{boardFailed ? "Couldn't load the questions. Trying again…" : "Loading the questions…"}</p>}
             <BoardPicker level={state.level} set={state.set} custom={!!state.custom} historyVersion={historyVersion} nextFor={nextUnplayed} onChange={(level, set) => send({ t: "level", level, set })} />
             <CustomSetPicker custom={state.custom} onUse={(code) => send({ t: "useSet", code })} />
             <p className="note">Switching level or set gives a fresh board. Scores and sips stay.</p>

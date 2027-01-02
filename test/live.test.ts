@@ -737,4 +737,75 @@ describe("custom question sets", () => {
     expect(s.current).toBeNull();
     [host, ...players.map((p) => p.c)].forEach((c) => c.close());
   });
+
+  test("screens load the board the room picked, even after the set is edited", async () => {
+    const first = await (await post("/api/sets", { set: mk("Versioned", 2) })).json();
+    const { host, players } = await setup(["Aina"]);
+    host.send({ t: "useSet", code: first.code });
+    let s = await host.until((s) => s.custom?.code === first.code);
+    const rev1 = s.custom!.rev;
+    let b = await (await fetch(`${http}/api/rooms/${s.code}/board`)).json();
+    expect(b.rev).toBe(rev1);
+    expect(b.categories).toHaveLength(2);
+    // the author edits the set down to one column; the game under way keeps its board
+    await post("/api/sets", { set: mk("Versioned", 1), code: first.code, editKey: first.editKey });
+    b = await (await fetch(`${http}/api/rooms/${s.code}/board`)).json();
+    expect(b.rev).toBe(rev1);
+    expect(b.categories).toHaveLength(2);
+    // picking it again brings in the edit, with a new revision for every screen
+    host.send({ t: "useSet", code: first.code });
+    s = await host.until((s) => !!s.custom && s.custom.rev !== rev1);
+    b = await (await fetch(`${http}/api/rooms/${s.code}/board`)).json();
+    expect(b.rev).toBe(s.custom!.rev);
+    expect(b.categories).toHaveLength(1);
+    [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+  });
+
+  test("a slow set load doesn't override a board the host picked after it", async () => {
+    const saved = await (await post("/api/sets", { set: mk("Too Late", 2) })).json();
+    const { host, players } = await setup(["Aina"]);
+    host.send({ t: "useSet", code: saved.code });
+    host.send({ t: "level", level: "hard", set: 2 });
+    const s = await host.until((s) => s.level === "hard" && s.set === 2);
+    await new Promise((r) => setTimeout(r, 150));
+    expect(host.state!.custom).toBeNull();
+    expect(s.custom).toBeNull();
+    [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+  });
+
+  test("an upload over the limit is refused without being kept, even with no length given up front", async () => {
+    const chunk = new Uint8Array(256 * 1024);
+    chunk.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) { if (sent >= 12) { c.close(); return; } sent++; c.enqueue(chunk); }, // 3 MB in all
+    });
+    const r = await fetch(`${http}/api/images`, { method: "POST", body, duplex: "half" } as RequestInit);
+    expect(r.status).toBe(413);
+    // a set over 300 KB of UTF-8 is refused, though it's fewer characters than that
+    const big = mk("Big", 1);
+    big.categories[0].s = "语".repeat(110_000);
+    const r2 = await post("/api/sets", { set: big });
+    expect(r2.status).toBe(413);
+  });
+});
+
+describe("behind a trusted proxy", () => {
+  test("the save limit counts each visitor apart, using the proxy's forwarded address", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mq-proxy-"));
+    const a = createServer({ port: 0, distDir: "/nonexistent", timing: { introMs: 0, minuteMs: 60_000 }, dataDir: dir, trustProxy: 1 });
+    const base = `http://localhost:${a.server.port}`;
+    const save = (xff: string) => fetch(`${base}/api/sets`, { method: "POST", headers: { "X-Forwarded-For": xff }, body: "{}" });
+    try {
+      // The proxy adds the address it saw at the end; anything before that came from the visitor.
+      for (let i = 0; i < 60; i++) expect((await save("1.1.1.1")).status).toBe(400);
+      expect((await save("1.1.1.1")).status).toBe(429);
+      // a visitor can't dodge the limit by sending a made-up address of their own first
+      expect((await save("6.6.6.6, 1.1.1.1")).status).toBe(429);
+      expect((await save("2.2.2.2")).status).toBe(400);
+    } finally {
+      a.stop();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

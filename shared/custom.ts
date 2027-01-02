@@ -75,15 +75,32 @@ export function checkSet(raw: unknown): { ok: true; set: CustomSet } | { ok: fal
     });
     return { t, s: clean(c?.s, CUSTOM_LIMITS.subtitle), q };
   });
+  const dup = duplicateTitle(categories);
+  if (dup) problems.push(`Two categories are both called "${dup}". Give each its own name.`);
   return problems.length ? { ok: false, problems } : { ok: true, set: { name, categories } };
+}
+
+/** A category name used twice, ignoring case, or null. Spreadsheets tell categories apart by name. */
+export function duplicateTitle(categories: { t: string }[]): string | null {
+  const seen = new Set<string>();
+  for (const c of categories) {
+    const k = c.t.trim().toLowerCase();
+    if (!k) continue;
+    if (seen.has(k)) return c.t.trim();
+    seen.add(k);
+  }
+  return null;
 }
 
 // ---------- Spreadsheets (CSV) ----------
 
 export const CSV_HEADER = ["category", "subtitle", "points", "question", "answer", "note", "picture"] as const;
 
-/** Reads CSV as exported by Google Sheets, Excel or Numbers: commas, quotes, and line breaks inside quotes. */
-export function parseCsv(text: string): string[][] {
+/**
+ * Reads CSV as exported by Google Sheets, Excel or Numbers: commas, quotes, and
+ * line breaks inside quotes. With sep "\t" it reads cells copied from a spreadsheet.
+ */
+export function parseCsv(text: string, sep = ","): string[][] {
   const rows: string[][] = [];
   let row: string[] = [], cell = "", quoted = false;
   const s = text.replace(/^\uFEFF/, "");
@@ -94,7 +111,7 @@ export function parseCsv(text: string): string[][] {
       else if (ch === '"') quoted = false;
       else cell += ch;
     } else if (ch === '"' && cell === "") quoted = true;
-    else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === sep) { row.push(cell); cell = ""; }
     else if (ch === "\n" || ch === "\r") {
       if (ch === "\r" && s[i + 1] === "\n") i++;
       row.push(cell); rows.push(row); row = []; cell = "";
@@ -106,7 +123,16 @@ export function parseCsv(text: string): string[][] {
 
 const blankRow = (r: string[]) => r.every((c) => c.trim() === "");
 
-const csvCell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+/** Plain CSV quoting, for text that is already safe. */
+export const csvQuote = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
+// A spreadsheet runs a cell that starts with one of these as a formula. A
+// leading apostrophe makes it plain text there, and the import takes it off again.
+const FORMULA_START = /^[=+\-@\t\r]/;
+const safeCell = (v: string) => (FORMULA_START.test(v) && !/^[+-]?\d+(\.\d+)?$/.test(v) ? `'${v}` : v);
+/** Undo safeCell, for text read back from a spreadsheet. */
+export const unsafeCell = (v: string) => (v.startsWith("'") && FORMULA_START.test(v.slice(1)) ? v.slice(1) : v);
+const csvCell = (v: string) => csvQuote(safeCell(v));
 
 /** A set as CSV, one row per question, so it can be edited in a spreadsheet and imported again. */
 export function setToCsv(set: CustomSet): string {
@@ -140,6 +166,7 @@ export function csvToDraft(text: string, name = ""): { set: CustomSet; notes: st
   rows.slice(1).forEach((r, n) => {
     const line = skip + n + 2; // the row number a spreadsheet shows
     if (blankRow(r)) return;
+    r = r.map(unsafeCell);
     const cat = (r[ci] ?? "").trim();
     if (!cat) { notes.push(`Row ${line}: no category, so it was left out.`); return; }
     if (!byCat.has(cat)) {
@@ -173,4 +200,14 @@ export function csvToDraft(text: string, name = ""): { set: CustomSet; notes: st
     if (missing.length) notes.push(`"${c.t}" has no question for ${missing.join(", ")} points yet.`);
   }
   return { set: { name, categories: categories.length ? categories : [blankCategory()] }, notes };
+}
+
+/**
+ * Cells copied from a spreadsheet arrive separated by tabs, with a cell that has
+ * a line break or quote wrapped in quotes. Turn them into CSV. CSV passes through.
+ */
+export function tabsToCsv(text: string): string {
+  const first = text.split(/\r?\n/, 1)[0] ?? "";
+  if (!first.includes("\t")) return text;
+  return parseCsv(text, "\t").map((row) => row.map(csvQuote).join(",")).join("\n");
 }

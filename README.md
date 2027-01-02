@@ -99,9 +99,10 @@ It's one container on one port.
 2. Set the build type to **Dockerfile**.
 3. Add a domain with HTTPS, pointing at container port **3000**. WebSockets (`/ws`) go through the same domain, so nothing else is needed.
 4. Under **Advanced → Volumes**, add a **Volume Mount** (a named volume, like `mamak-data`) at **`/app/data`**. This keeps custom question sets and their pictures across redeploys. Without it they're lost on every redeploy. Use a named volume rather than a bind mount, so the app's `bun` user can write to it.
-5. Deploy. `/healthz` returns `ok` when it's up.
+5. Under **Environment**, add `TRUST_PROXY=1`. Dokploy's Traefik proxy sits in front of the app, so this lets the save limit tell visitors apart by the address Traefik saw. Without it, everyone shares one limit. Only set it when the app is behind a proxy, because otherwise visitors could fake their address.
+6. Deploy. `/healthz` returns `ok` when it's up.
 
-Rooms are kept in memory, so a redeploy ends any game in progress, and you should run a single replica. Idle rooms are cleared after 6 hours. Custom sets are files in `/app/data` (the `DATA_DIR` setting), so they stay.
+Rooms are kept in memory, so a redeploy ends any game in progress, and you should run a single replica. Idle rooms are cleared after 6 hours. Custom sets are files in `/app/data` (the `DATA_DIR` setting), so they stay. A game keeps the set as it was when the host picked it, so editing a set doesn't change a game under way. Picking it again in the lobby brings in the edit.
 
 ## Your own question sets
 
@@ -112,7 +113,7 @@ Anyone can make a question set without touching the code, at **/make** (the home
 - **Playing it:** in the host's lobby (or between questions), type the code under **Your own questions** and press **Play this set**. Sets made on that browser are listed there too, with Play and Edit. It works like switching set: a fresh board, scores and sips stay. Picking a built-in level or set switches back.
 - **From a spreadsheet:** use **Import a spreadsheet** (a CSV file) or **Paste from a spreadsheet** (cells copied straight from Google Sheets or Excel). The first row needs column names: `category`, `subtitle`, `points`, `question`, `answer`, `note`, `picture`. Category, question and answer are needed, and the rest are optional, in any order. Without a points column, each category's rows fill 200 to 1000 in order. The import fills the editor and lists anything it couldn't use, so you fix it there before saving. **Download as spreadsheet** exports the set in the same format, so a blank set downloaded from the editor is a ready-made template.
 
-Sets are saved as JSON files under `DATA_DIR/sets` and pictures under `DATA_DIR/img` (`./data` when running locally). Saves and uploads are limited to 60 per address every 10 minutes.
+Sets are saved as JSON files under `DATA_DIR/sets` and pictures under `DATA_DIR/img` (`./data` when running locally). Saves and uploads are limited to 60 per address every 10 minutes, a saved set to 300 KB and a picture to 2 MB. Text that starts like a spreadsheet formula (`=`, `+`, `-`, `@`) is exported with an apostrophe in front, so a spreadsheet shows it as text, and the import takes the apostrophe off again. Two categories can't share a name, because the spreadsheet tells categories apart by name.
 
 ## How it works
 

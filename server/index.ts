@@ -24,6 +24,9 @@ export function createServer({
   distDir = join(import.meta.dir, "..", "dist"),
   timing = REAL_TIMING as Timing,
   dataDir = process.env.DATA_DIR || join(import.meta.dir, "..", "data"),
+  // How many proxies (like Dokploy's Traefik) stand in front of the server. Only then
+  // is X-Forwarded-For used to tell visitors apart; otherwise anyone could fake it.
+  trustProxy = Math.max(0, Math.floor(Number(process.env.TRUST_PROXY) || 0)),
 } = {}) {
   const rooms = new Rooms(timing);
   const store = new SetStore(dataDir);
@@ -36,6 +39,40 @@ export function createServer({
     return ++w.n > 60;
   };
   const sweeper = setInterval(() => { rooms.sweep(); writes.clear(); }, 10 * 60 * 1000);
+
+  /** The visitor's address: the socket's, or the one the trusted proxy saw. */
+  const clientIp = (req: Request, socketIp: string) => {
+    if (!trustProxy) return socketIp;
+    const hops = (req.headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    // Each trusted proxy adds the address it got the request from, at the end.
+    return hops[hops.length - trustProxy] ?? socketIp;
+  };
+
+  /**
+   * Read a request body, keeping at most max bytes. Null if it's bigger. Past the
+   * limit the rest is read and thrown away rather than kept, so memory stays
+   * bounded (the server caps every body at 4 MB) and the connection stays usable.
+   */
+  async function readLimited(req: Request, max: number): Promise<Uint8Array | null> {
+    if (!req.body) return new Uint8Array();
+    let over = Number(req.headers.get("content-length") || 0) > max;
+    const reader = req.body.getReader();
+    const parts: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (over) continue;
+      size += value.byteLength;
+      if (size > max) { over = true; parts.length = 0; continue; }
+      parts.push(value);
+    }
+    if (over) return null;
+    const out = new Uint8Array(size);
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.byteLength; }
+    return out;
+  }
 
   const send = (ws: WS, msg: ServerMsg): void => { ws.send(JSON.stringify(msg)); };
   const topic = (code: string) => `room:${code}`;
@@ -150,7 +187,9 @@ export function createServer({
       case "useSet": {
         const code = typeof msg.code === "string" ? msg.code.trim().toUpperCase() : "";
         if (!isSetCode(code)) { send(ws, { t: "error", code: "no_set", message: "Set codes are 6 letters." }); break; }
+        const pick = ++room.selection;
         store.get(code).then((set) => {
+          if (room.selection !== pick) return; // the host picked something else while this loaded
           if (!set) return send(ws, { t: "error", code: "no_set", message: `There's no question set with the code ${code}.` });
           if (room.setCustom(code, set)) broadcast(room);
         }).catch(() => send(ws, { t: "error", code: "no_set", message: "That set couldn't be loaded just now." }));
@@ -164,6 +203,12 @@ export function createServer({
     new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
   async function api(req: Request, path: string, ip: string): Promise<Response> {
+    // The board a room is playing, exactly as the host picked it, so every screen shows the same questions.
+    const rb = path.match(/^\/api\/rooms\/([A-Za-z]{4})\/board$/);
+    if (rb && req.method === "GET") {
+      const custom = rooms.get(rb[1].toUpperCase())?.custom;
+      return custom ? json({ rev: custom.rev, name: custom.name, categories: custom.board }) : json({ message: "That room isn't playing its own set." }, 404);
+    }
     const m = path.match(/^\/api\/sets\/([A-Za-z]{6})$/);
     if (m && req.method === "GET") {
       const code = m[1].toUpperCase();
@@ -172,8 +217,9 @@ export function createServer({
     }
     if (path === "/api/sets" && req.method === "POST") {
       if (tooMany(ip)) return json({ message: "Too many saves from here. Try again in a few minutes." }, 429);
-      const text = await req.text();
-      if (text.length > MAX_SET_BYTES) return json({ problems: ["The set is too big to save."] }, 413);
+      const bytes = await readLimited(req, MAX_SET_BYTES);
+      if (!bytes) return json({ problems: ["The set is too big to save."] }, 413);
+      const text = new TextDecoder().decode(bytes);
       let body: { set?: unknown; code?: unknown; editKey?: unknown };
       try { body = JSON.parse(text); } catch { return json({ problems: ["That wasn't a question set."] }, 400); }
       const saved = await store.save(body?.set, body?.code, body?.editKey);
@@ -181,9 +227,8 @@ export function createServer({
     }
     if (path === "/api/images" && req.method === "POST") {
       if (tooMany(ip)) return json({ message: "Too many uploads from here. Try again in a few minutes." }, 429);
-      const len = Number(req.headers.get("content-length") || 0);
-      if (len > MAX_IMAGE_BYTES) return json({ message: "Pictures can be up to 2 MB." }, 413);
-      const bytes = new Uint8Array(await req.arrayBuffer());
+      const bytes = await readLimited(req, MAX_IMAGE_BYTES);
+      if (!bytes) return json({ message: "Pictures can be up to 2 MB." }, 413);
       const saved = await store.saveImage(bytes);
       return saved.ok ? json(saved) : json({ message: saved.message }, 400);
     }
@@ -192,6 +237,8 @@ export function createServer({
 
   const server = Bun.serve<SocketData>({
     port,
+    maxRequestBodySize: 4 * 1024 * 1024, // a ceiling for every request; the routes set their own lower limits
+
     async fetch(req, srv) {
       const url = new URL(req.url);
       if (url.pathname === "/ws") {
@@ -199,7 +246,7 @@ export function createServer({
       }
       if (url.pathname === "/healthz") return new Response("ok");
       if (url.pathname.startsWith("/api/")) {
-        return api(req, url.pathname, srv.requestIP(req)?.address ?? "?").catch(() => json({ message: "Something went wrong on the server." }, 500));
+        return api(req, url.pathname, clientIp(req, srv.requestIP(req)?.address ?? "?")).catch(() => json({ message: "Something went wrong on the server." }, 500));
       }
       const img = url.pathname.match(/^\/custom-img\/([a-z0-9]{16,40})\.(png|jpg|webp|gif)$/);
       if (img) {

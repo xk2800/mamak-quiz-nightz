@@ -145,7 +145,9 @@ export function Make({ code }: { code?: string }) {
     setSaved({ code: r.code, copy: !!setCode && r.code !== setCode, behind: !upToDate });
     if (r.code !== setCode) {
       setSetCode(r.code);
-      history.replaceState(null, "", `/make/${r.code}`); // a refresh reopens this set, without reloading the page now
+      // A refresh reopens this set, without reloading the page now. If the browser couldn't store the
+      // newer draft, stay on this address so a refresh still finds the draft that was kept.
+      if (kept) history.replaceState(null, "", `/make/${r.code}`);
     }
   };
 

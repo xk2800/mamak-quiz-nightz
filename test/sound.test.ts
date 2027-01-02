@@ -10,7 +10,7 @@ const base: RoomState = {
     { id: "b", name: "Ben", score: 0, sips: 0, connected: true, manual: false },
   ],
   used: {}, current: { k: "0-0", revealed: false, buzzOpen: true, buzzer: null, lockedOut: [], rightBy: null, queue: [] },
-  hostConnected: true, penalty: null, lastJudge: null, undone: 0, answerSecs: 10, turn: null, phoneQuestions: true, sound: { on: true, volume: 0.7, tvs: 0, tvReady: 0, test: 0 },
+  hostConnected: true, penalty: null, lastJudge: null, undone: 0, answerSecs: 10, turn: null, custom: null, phoneQuestions: true, sound: { on: true, volume: 0.7, tvs: 0, tvReady: 0, test: 0 },
 };
 const next = (patch: Partial<RoomState>): RoomState => ({ ...base, ...patch });
 

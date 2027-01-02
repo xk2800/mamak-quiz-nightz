@@ -1,16 +1,22 @@
 // Opens real WebSocket clients against the Bun server and plays through a question.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createServer } from "../server/index";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { ClientMsg, RoomState, ServerMsg } from "../shared/protocol";
 
 let app: ReturnType<typeof createServer>;
 let url = "";
+let http = "";
+const dataDir = mkdtempSync(join(tmpdir(), "mq-sets-"));
 
 beforeAll(() => {
-  app = createServer({ port: 0, distDir: "/nonexistent", timing: { introMs: 0, minuteMs: 60_000 } });
+  app = createServer({ port: 0, distDir: "/nonexistent", timing: { introMs: 0, minuteMs: 60_000 }, dataDir });
   url = `ws://localhost:${app.server.port}/ws`;
+  http = `http://localhost:${app.server.port}`;
 });
-afterAll(() => app.stop());
+afterAll(() => { app.stop(); rmSync(dataDir, { recursive: true, force: true }); });
 
 class Client {
   ws!: WebSocket;
@@ -413,7 +419,7 @@ describe("game clock", () => {
   let fast: ReturnType<typeof createServer>;
   let at = "";
   beforeAll(() => {
-    fast = createServer({ port: 0, distDir: "/nonexistent", timing: { introMs: 300, minuteMs: 400 } });
+    fast = createServer({ port: 0, distDir: "/nonexistent", timing: { introMs: 300, minuteMs: 400 }, dataDir });
     at = `ws://localhost:${fast.server.port}/ws`;
   });
   afterAll(() => fast.stop());
@@ -518,7 +524,7 @@ describe("answer timer", () => {
   let fast: ReturnType<typeof createServer>;
   let at = "";
   beforeAll(() => {
-    fast = createServer({ port: 0, distDir: "/nonexistent", timing: { introMs: 0, minuteMs: 60_000, secondMs: 20 } });
+    fast = createServer({ port: 0, distDir: "/nonexistent", timing: { introMs: 0, minuteMs: 60_000, secondMs: 20 }, dataDir });
     at = `ws://localhost:${fast.server.port}/ws`;
   });
   afterAll(() => fast.stop());
@@ -645,5 +651,202 @@ describe("answer timer", () => {
     expect(host.state!.penalty).toBeNull(); // no late time-out
     expect(host.state!.players[0].score).toBe(0);
     [host, a.c].forEach((c) => c.close());
+  });
+});
+
+describe("custom question sets", () => {
+  const mk = (name: string, cats = 2) => ({
+    name,
+    categories: Array.from({ length: cats }, (_, ci) => ({
+      t: `Cat ${ci + 1}`, s: "",
+      q: [0, 1, 2, 3, 4].map((r) => [`Question ${ci}-${r}`, `Answer ${ci}-${r}`, ""]),
+    })),
+  });
+  const post = (path: string, body: unknown) =>
+    fetch(`${http}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+  test("saving gives a code and an edit key; only the edit key updates the set", async () => {
+    let r = await post("/api/sets", { set: mk("Office Party") });
+    expect(r.status).toBe(200);
+    const { code, editKey } = await r.json();
+    expect(code).toMatch(/^[A-HJ-NP-Z]{6}$/);
+    expect(typeof editKey).toBe("string");
+    r = await fetch(`${http}/api/sets/${code}`);
+    const got = await r.json();
+    expect(got.set.name).toBe("Office Party");
+    expect(got.editKey).toBeUndefined();
+    // the right key updates it in place
+    r = await post("/api/sets", { set: mk("Office Party 2"), code, editKey });
+    expect((await r.json()).code).toBe(code);
+    expect((await (await fetch(`${http}/api/sets/${code}`)).json()).set.name).toBe("Office Party 2");
+    // a wrong key makes a new copy instead
+    r = await post("/api/sets", { set: mk("Hijack"), code, editKey: "nope" });
+    const copy = await r.json();
+    expect(copy.code).not.toBe(code);
+    expect((await (await fetch(`${http}/api/sets/${code}`)).json()).set.name).toBe("Office Party 2");
+  });
+
+  test("a set with problems is refused with a list of what to fix", async () => {
+    const bad = mk("");
+    bad.categories[0].q[2][1] = "";
+    const r = await post("/api/sets", { set: bad });
+    expect(r.status).toBe(400);
+    const { problems } = await r.json();
+    expect(problems).toContain("Give the set a name.");
+    expect(problems).toContain("Cat 1, 600 points: the answer is empty.");
+    expect((await fetch(`${http}/api/sets/ZZZZZZ`)).status).toBe(404);
+  });
+
+  test("pictures upload as real images only, and are served back", async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    let r = await fetch(`${http}/api/images`, { method: "POST", body: png });
+    expect(r.status).toBe(200);
+    const { url: pic } = await r.json();
+    expect(pic).toMatch(/^\/custom-img\/[a-z0-9]+\.png$/);
+    r = await fetch(`${http}${pic}`);
+    expect(r.headers.get("content-type")).toBe("image/png");
+    expect(new Uint8Array(await r.arrayBuffer())).toEqual(png);
+    r = await fetch(`${http}/api/images`, { method: "POST", body: "<svg onload=alert(1)>" });
+    expect(r.status).toBe(400);
+  });
+
+  test("the host plays a custom set; its board replaces the built-in one and scores stay", async () => {
+    const saved = await (await post("/api/sets", { set: mk("Tiny Set", 2) })).json();
+    const { host, players } = await setup(["Aina"]);
+    host.send({ t: "score", playerId: players[0].id, delta: 300 });
+    players[0].c.send({ t: "useSet", code: saved.code }); // players can't
+    await new Promise((r) => setTimeout(r, 80));
+    expect(host.state!.custom).toBeNull();
+    host.send({ t: "useSet", code: "zzzzzz" });
+    const err = await host.next("error");
+    expect(err.code).toBe("no_set");
+    host.send({ t: "useSet", code: saved.code.toLowerCase() });
+    let s = await host.until((s) => s.custom?.code === saved.code);
+    expect(s.custom!.name).toBe("Tiny Set");
+    expect(s.players[0].score).toBe(300);
+    host.send({ t: "open", k: "5-0" }); // the set only has 2 categories
+    host.send({ t: "open", k: "1-4" });
+    s = await host.until((s) => s.current?.k === "1-4");
+    players[0].c.send({ t: "buzz" });
+    await host.until((s) => !!s.current?.buzzer);
+    host.send({ t: "judge", correct: true });
+    s = await host.until((s) => !!s.current?.rightBy);
+    expect(s.players[0].score).toBe(1300);
+    host.send({ t: "level", level: "medium", set: 1 }); // back to the built-in set
+    s = await host.until((s) => s.custom === null);
+    expect(s.current).toBeNull();
+    [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+  });
+
+  test("screens load the board the room picked, even after the set is edited", async () => {
+    const first = await (await post("/api/sets", { set: mk("Versioned", 2) })).json();
+    const { host, players } = await setup(["Aina"]);
+    host.send({ t: "useSet", code: first.code });
+    let s = await host.until((s) => s.custom?.code === first.code);
+    const rev1 = s.custom!.rev;
+    let b = await (await fetch(`${http}/api/rooms/${s.code}/board`)).json();
+    expect(b.rev).toBe(rev1);
+    expect(b.categories).toHaveLength(2);
+    // the author edits the set down to one column; the game under way keeps its board
+    await post("/api/sets", { set: mk("Versioned", 1), code: first.code, editKey: first.editKey });
+    b = await (await fetch(`${http}/api/rooms/${s.code}/board`)).json();
+    expect(b.rev).toBe(rev1);
+    expect(b.categories).toHaveLength(2);
+    // picking it again brings in the edit, with a new revision for every screen
+    host.send({ t: "useSet", code: first.code });
+    s = await host.until((s) => !!s.custom && s.custom.rev !== rev1);
+    b = await (await fetch(`${http}/api/rooms/${s.code}/board`)).json();
+    expect(b.rev).toBe(s.custom!.rev);
+    expect(b.categories).toHaveLength(1);
+    [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+  });
+
+  test("a slow set load doesn't override a board the host picked after it", async () => {
+    const saved = await (await post("/api/sets", { set: mk("Too Late", 2) })).json();
+    const { host, players } = await setup(["Aina"]);
+    host.send({ t: "useSet", code: saved.code });
+    host.send({ t: "level", level: "hard", set: 2 });
+    const s = await host.until((s) => s.level === "hard" && s.set === 2);
+    await new Promise((r) => setTimeout(r, 150));
+    expect(host.state!.custom).toBeNull();
+    expect(s.custom).toBeNull();
+    [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+  });
+
+  test("an upload over the limit is refused without being kept, even with no length given up front", async () => {
+    const chunk = new Uint8Array(256 * 1024);
+    chunk.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) { if (sent >= 12) { c.close(); return; } sent++; c.enqueue(chunk); }, // 3 MB in all
+    });
+    const r = await fetch(`${http}/api/images`, { method: "POST", body, duplex: "half" } as RequestInit);
+    expect(r.status).toBe(413);
+    // a set over 300 KB of UTF-8 is refused, though it's fewer characters than that
+    const big = mk("Big", 1);
+    big.categories[0].s = "语".repeat(110_000);
+    const r2 = await post("/api/sets", { set: big });
+    expect(r2.status).toBe(413);
+  });
+
+  test("the maker can delete a set; its pictures go unless another set uses them", async () => {
+    const pic = async (n: number) => {
+      const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, n, n, n, n]);
+      return (await (await fetch(`${http}/api/images`, { method: "POST", body: png })).json()).url as string;
+    };
+    const own = await pic(41), shared = await pic(42);
+    const a = mk("Goner", 1);
+    a.categories[0].q[0][3] = own;
+    a.categories[0].q[1][3] = shared;
+    const b = mk("Keeper", 1);
+    b.categories[0].q[0][3] = shared;
+    const sa = await (await post("/api/sets", { set: a })).json();
+    await post("/api/sets", { set: b });
+    const del = (code: string, editKey?: string) =>
+      fetch(`${http}/api/sets/${code}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ editKey }) });
+    expect((await del(sa.code, "nope")).status).toBe(403);
+    expect((await del(sa.code)).status).toBe(403);
+    expect((await fetch(`${http}/api/sets/${sa.code}`)).status).toBe(200);
+    expect((await del(sa.code, sa.editKey)).status).toBe(200);
+    expect((await fetch(`${http}/api/sets/${sa.code}`)).status).toBe(404);
+    expect((await fetch(`${http}${own}`)).status).toBe(404);
+    expect((await fetch(`${http}${shared}`)).status).toBe(200); // Keeper still uses it
+    expect((await del(sa.code, sa.editKey)).status).toBe(404);
+  });
+
+  test("a game playing a set keeps its board and pictures after the set is deleted", async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7, 7]);
+    const url = (await (await fetch(`${http}/api/images`, { method: "POST", body: png })).json()).url as string;
+    const set = mk("Live One", 1);
+    set.categories[0].q[0][3] = url;
+    const saved = await (await post("/api/sets", { set })).json();
+    const { host, players } = await setup(["Aina"]);
+    host.send({ t: "useSet", code: saved.code });
+    const s = await host.until((s) => s.custom?.code === saved.code);
+    const r = await fetch(`${http}/api/sets/${saved.code}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ editKey: saved.editKey }) });
+    expect(r.status).toBe(200);
+    expect((await fetch(`${http}/api/rooms/${s.code}/board`)).status).toBe(200);
+    expect((await fetch(`${http}${url}`)).status).toBe(200);
+    [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+  });
+});
+
+describe("behind a trusted proxy", () => {
+  test("the save limit counts each visitor apart, using the proxy's forwarded address", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mq-proxy-"));
+    const a = createServer({ port: 0, distDir: "/nonexistent", timing: { introMs: 0, minuteMs: 60_000 }, dataDir: dir, trustProxy: 1 });
+    const base = `http://localhost:${a.server.port}`;
+    const save = (xff: string) => fetch(`${base}/api/sets`, { method: "POST", headers: { "X-Forwarded-For": xff }, body: "{}" });
+    try {
+      // The proxy adds the address it saw at the end; anything before that came from the visitor.
+      for (let i = 0; i < 60; i++) expect((await save("1.1.1.1")).status).toBe(400);
+      expect((await save("1.1.1.1")).status).toBe(429);
+      // a visitor can't dodge the limit by sending a made-up address of their own first
+      expect((await save("6.6.6.6, 1.1.1.1")).status).toBe(429);
+      expect((await save("2.2.2.2")).status).toBe(400);
+    } finally {
+      a.stop();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

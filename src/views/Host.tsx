@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CustomSetPicker } from "../components/CustomSetPicker";
+import { boardLabel, useBoard } from "../customSets";
 import { ScoreToasts } from "../components/ScoreToasts";
 import { Board, sipText } from "../components/Board";
 import { ConnBadge, Message, Shell } from "../components/common";
 import { hostKey, store } from "../storage";
 import { useRoom } from "../useRoom";
-import { LEVEL_NAMES, tileOf } from "../../shared/questions";
+import { tileIn } from "../../shared/questions";
 import { BoardPicker } from "../components/BoardPicker";
 import { markPlayed, nextUnplayed } from "../played";
 import { useCountdown, useGameClock } from "../useCountdown";
@@ -23,11 +25,12 @@ export function Host({ code }: { code: string }) {
   const token = useMemo(() => store.get(hostKey(code)), [code]);
   const join = token ? ({ t: "join", code, role: "host", token } as const) : null;
   const { state, status, error, send } = useRoom({ join });
+  const { board, failed: boardFailed } = useBoard(state);
   // Remember which set this browser has hosted, so the next game starts on a fresh one.
-  const boardKey = state ? `${state.level}-${state.set}` : "";
+  const boardKey = state ? (state.custom ? `c-${state.custom.code}` : `${state.level}-${state.set}`) : "";
   const [historyVersion, setHistoryVersion] = useState(0);
   useEffect(() => {
-    if (state) { markPlayed(state.level, state.set); setHistoryVersion((v) => v + 1); }
+    if (state && !state.custom) { markPlayed(state.level, state.set); setHistoryVersion((v) => v + 1); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boardKey]);
   const secsLeft = useCountdown(state?.countdown ?? null);
@@ -70,7 +73,7 @@ export function Host({ code }: { code: string }) {
   if (!state) return <Message title="Opening your room…" />;
 
   const cur = state.current;
-  const tile = cur ? tileOf(state.level, state.set, cur.k) : null;
+  const tile = cur ? tileIn(board, cur.k) : null;
   const key = tile, q = tile?.q ?? null;
   const pts = tile?.points ?? 0;
   const name = (id: string | null) => state.players.find((p) => p.id === id)?.name ?? "Someone";
@@ -93,7 +96,7 @@ export function Host({ code }: { code: string }) {
     <Shell right={<>
       <ConnBadge status={status} />
       <span className="code">Room <b>{code}</b></span>
-      <span className="lvl">{LEVEL_NAMES[state.level]} · Set {state.set}</span>
+      <span className="lvl">{boardLabel(state)}</span>
       <a className="hb pri" href={`/tv/${code}`} target="_blank" rel="noreferrer">Open TV board</a>
       <HostSettings state={state} send={send} onReset={reset} resetArmed={armed} />
     </>}>
@@ -192,13 +195,15 @@ export function Host({ code }: { code: string }) {
               <label className="srow"><span>Time to answer after buzzing</span><AnswerTime value={state.answerSecs} onChange={(secs) => send({ t: "answerTime", secs })} /></label>
               <p className="note">Run out of time and it counts as a wrong answer: you lose the tile's points and take its sips. Anyone else who buzzed waits in line and gets their own full time next.</p>
             </section>
-            <BoardPicker level={state.level} set={state.set} historyVersion={historyVersion} nextFor={nextUnplayed} onChange={(level, set) => send({ t: "level", level, set })} />
+            <BoardPicker level={state.level} set={state.set} custom={!!state.custom} historyVersion={historyVersion} nextFor={nextUnplayed} onChange={(level, set) => send({ t: "level", level, set })} />
+            <CustomSetPicker custom={state.custom} onUse={(code) => send({ t: "useSet", code })} />
             <p className="note">You can pick the level and set now. The board opens once the game starts.</p>
           </>
         ) : (
           <>
-            <Board level={state.level} set={state.set} used={state.used} onPick={(k) => send({ t: "open", k })} />
-            <BoardPicker level={state.level} set={state.set} historyVersion={historyVersion} nextFor={nextUnplayed} onChange={(level, set) => send({ t: "level", level, set })} />
+            {board ? <Board categories={board} used={state.used} onPick={(k) => send({ t: "open", k })} /> : <p className={boardFailed ? "err" : "note"}>{boardFailed ? "Couldn't load the questions. Trying again…" : "Loading the questions…"}</p>}
+            <BoardPicker level={state.level} set={state.set} custom={!!state.custom} historyVersion={historyVersion} nextFor={nextUnplayed} onChange={(level, set) => send({ t: "level", level, set })} />
+            <CustomSetPicker custom={state.custom} onUse={(code) => send({ t: "useSet", code })} />
             <p className="note">Switching level or set gives a fresh board. Scores and sips stay.</p>
           </>
         )}

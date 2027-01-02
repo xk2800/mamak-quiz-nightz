@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { boardLabel, useBoard } from "../customSets";
 import { TurnClock } from "../components/TurnClock";
 import { placeLine } from "../place";
 import { sipText } from "../components/Board";
@@ -26,7 +27,7 @@ function TickSwitch({ onTap }: { onTap: () => void }) {
   useEffect(() => { ref.current?.setAttribute("switch", ""); }, []);
   return <input ref={ref} type="checkbox" className="ticker" aria-hidden="true" tabIndex={-1} onChange={onTap} />;
 }
-import { LEVEL_NAMES, tileOf } from "../../shared/questions";
+import { tileIn } from "../../shared/questions";
 import { HowTo } from "../components/HowTo";
 import { usePenalty } from "../usePenalty";
 import { useCountdown, useGameClock } from "../useCountdown";
@@ -49,6 +50,7 @@ export function Play({ code }: { code: string }) {
     }
   };
   const { state, status, error, send } = useRoom({ join, onMessage });
+  const { board, failed: boardFailed } = useBoard(state);
   const penalty = usePenalty(state?.penalty ?? null);
   const secsLeft = useCountdown(state?.countdown ?? null);
   const clock = useGameClock(state?.clock ?? null);
@@ -90,7 +92,7 @@ export function Play({ code }: { code: string }) {
   }
 
   const cur = state.current;
-  const key = cur ? tileOf(state.level, state.set, cur.k) : null;
+  const key = cur ? tileIn(board, cur.k) : null;
   const locked = !!cur?.lockedOut.includes(me);
   const inLine = cur ? cur.queue.indexOf(me) : -1;
   const paused = !!state.clock?.paused;
@@ -170,7 +172,7 @@ export function Play({ code }: { code: string }) {
   return (
     <main className={`play${cur?.buzzer === me ? " won" : ""}`}>
       <header className="playtop">
-        <span><b>{self.name}</b> · room {code} · {LEVEL_NAMES[state.level]} set {state.set}</span>
+        <span><b>{self.name}</b> · room {code} · {boardLabel(state)}</span>
         <Clock clock={clock} />
         <VibeToggle onChange={(on) => setTickOn(on && canTick())} />
         <ConnBadge status={status} />
@@ -180,6 +182,7 @@ export function Play({ code }: { code: string }) {
         <div><span className="sc">{self.sips}</span><small>{self.sips === 1 ? "sip" : "sips"} taken</small></div>
       </div>
       <p className="standing" role="status">{standing}</p>
+      {cur && !key && boardFailed && <p className="pq">Couldn't load this question here, so look at the TV. Trying again…</p>}
       {cur && key && (state.phoneQuestions ? (
         <p className="pq"><b>{key.cat.t} · {key.points}</b>{key.q[3] ? <img className="ppic" src={key.q[3]} alt="Picture clue" /> : null}{key.q[0]}</p>
       ) : (

@@ -15,6 +15,9 @@ const newIds = (n: number) => Array.from({ length: n }, () => nextId++);
 type Doc = { set: CustomSet; ids: number[] };
 const docOf = (set: CustomSet): Doc => ({ set, ids: newIds(set.categories.length) });
 
+/** The set code in the address, if the page is at /make/CODE. */
+const codeInUrl = () => /^\/make\/([A-Z]{6})$/.exec(location.pathname)?.[1];
+
 function loadDraft(key = DRAFT): CustomSet | null {
   try { const d = JSON.parse(store.get(key) ?? "null"); return d && Array.isArray(d.categories) ? d : null; } catch { return null; }
 }
@@ -31,9 +34,6 @@ export function Make({ code }: { code?: string }) {
   const mine = setCode && editKey ? { code: setCode, editKey } : undefined;
   const [doc, setDoc] = useState<Doc>(() => docOf(code ? blankSet() : loadDraft() ?? blankSet()));
   const { set, ids } = doc;
-  // The set as it stands now, for code that runs after an await.
-  const latest = useRef(set);
-  latest.current = set;
   // Counts every change, so a save can tell whether more edits came in while it ran.
   const rev = useRef(0);
   // Only an editor that started on a new set owns the saved new-set draft.
@@ -66,8 +66,25 @@ export function Make({ code }: { code?: string }) {
     });
   }, [code]);
 
-  // Keep unsaved work safe across a refresh, for a new set and a saved one alike.
-  useEffect(() => { if (dirty) store.set(draftKey(setCode), JSON.stringify(set)); }, [set, setCode, dirty]);
+  // Keep unsaved work safe across a refresh, for a new set and a saved one alike. The address
+  // moves to /make/CODE only once the work is safely stored under that code, so a refresh always
+  // finds the newest draft; until then it's written where the current address looks for it.
+  useEffect(() => {
+    if (!dirty) return;
+    const onCode = !!setCode && location.pathname === `/make/${setCode}`;
+    const text = JSON.stringify(set);
+    if (setCode && !onCode) {
+      store.set(draftKey(setCode), text);
+      if (store.get(draftKey(setCode)) === text) {
+        history.replaceState(null, "", `/make/${setCode}`);
+        if (ownsDraft.current) { store.del(DRAFT); ownsDraft.current = false; }
+        return;
+      }
+      store.set(draftKey(codeInUrl()), text);
+      return;
+    }
+    store.set(draftKey(setCode), text);
+  }, [set, setCode, dirty]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
@@ -128,27 +145,17 @@ export function Make({ code }: { code?: string }) {
     forgetSet(r.code);
     rememberSet({ code: r.code, name: checked.set.name, ...(r.editKey ? { editKey: r.editKey } : {}) });
     const upToDate = rev.current === sent; // no edits came in while it saved
-    // Edits that came in while saving are kept under the set's code before any older draft goes.
-    let kept = true;
-    if (!upToDate) {
-      const text = JSON.stringify(latest.current);
-      store.set(draftKey(r.code), text);
-      kept = store.get(draftKey(r.code)) === text; // false if the browser's storage is full
-    }
-    // The work now lives under the set's code, so the new-set draft is done with, once that's safely written.
-    if (ownsDraft.current && kept) { store.del(DRAFT); ownsDraft.current = false; }
     if (upToDate) {
+      // Nothing unsaved is left, so every draft of this set can go and the address can move now.
       setDirty(false);
       store.del(draftKey(r.code));
       if (setCode) store.del(draftKey(setCode));
+      if (ownsDraft.current) { store.del(DRAFT); ownsDraft.current = false; }
+      if (r.code !== setCode) history.replaceState(null, "", `/make/${r.code}`); // a refresh reopens this set
     }
+    // With edits still unsaved, the draft effect moves them under the new code, then the address.
     setSaved({ code: r.code, copy: !!setCode && r.code !== setCode, behind: !upToDate });
-    if (r.code !== setCode) {
-      setSetCode(r.code);
-      // A refresh reopens this set, without reloading the page now. If the browser couldn't store the
-      // newer draft, stay on this address so a refresh still finds the draft that was kept.
-      if (kept) history.replaceState(null, "", `/make/${r.code}`);
-    }
+    if (r.code !== setCode) setSetCode(r.code);
   };
 
   const remove = async () => {

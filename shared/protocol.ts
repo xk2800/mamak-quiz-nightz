@@ -51,6 +51,13 @@ export interface RoomState {
    * test goes up by one each time the host presses Test TV sound.
    */
   sound: { on: boolean; volume: number; tvs: number; tvReady: number; test: number };
+  /**
+   * The last Right or Wrong the host can still take back, or null.
+   * undone goes up by one each time the host presses Undo, so screens can skip
+   * buzz sounds and vibrations that only come from putting things back.
+   */
+  lastJudge: null | { playerId: string; correct: boolean; points: number; sips: number };
+  undone: number;
   /** Whether players' phones show the open question, or only its category and points. Set by the host. */
   phoneQuestions: boolean;
   /** The latest wrong answer, so the TV and that player's phone can say "take your sips". */
@@ -80,6 +87,7 @@ export type ClientMsg =
   | { t: "end" }
   | { t: "sound"; on?: boolean; volume?: number }
   | { t: "phoneQuestions"; on: boolean }
+  | { t: "undo" }
   | { t: "soundTest" }
   // tv only: whether this screen's browser is allowed to play sound
   | { t: "tvAudio"; ready: boolean }

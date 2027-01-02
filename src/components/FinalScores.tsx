@@ -30,7 +30,7 @@ export function FinalScores({ players }: { players: PublicPlayer[] }) {
       <p className="winner">{winnerLine(players)}</p>
       <ol className="ranking">
         {ranked(players).map((p, i) => (
-          <li key={p.id} style={{ "--c": p.colour } as React.CSSProperties}>
+          <li key={p.id} style={{ "--c": p.colour, "--d": `${600 + (players.length - 1 - i) * 350}ms` } as React.CSSProperties}>
             <span className="rank">{i + 1}</span>
             <span className="pname">{p.name}</span>
             <span className="sc">{p.score}</span>

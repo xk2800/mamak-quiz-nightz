@@ -10,7 +10,7 @@ const base: RoomState = {
     { id: "b", name: "Ben", score: 0, sips: 0, connected: true, manual: false },
   ],
   used: {}, current: { k: "0-0", revealed: false, buzzOpen: true, buzzer: null, lockedOut: [], rightBy: null },
-  hostConnected: true, penalty: null, phoneQuestions: true, sound: { on: true, volume: 0.7, tvs: 0, tvReady: 0, test: 0 },
+  hostConnected: true, penalty: null, lastJudge: null, undone: 0, phoneQuestions: true, sound: { on: true, volume: 0.7, tvs: 0, tvReady: 0, test: 0 },
 };
 const next = (patch: Partial<RoomState>): RoomState => ({ ...base, ...patch });
 
@@ -35,4 +35,15 @@ test("the game starting and time running out have sounds, and a first state play
   expect(soundEvents(next({ phase: "countdown", current: null }), next({ current: null }))).toEqual([{ kind: "start" }]);
   expect(soundEvents(base, next({ phase: "over", current: null }))).toEqual([{ kind: "timeUp" }]);
   expect(soundEvents(null, base)).toEqual([]);
+});
+
+test("putting a buzz back with Undo plays no buzz sound", () => {
+  const afterWrong = next({ current: { ...base.current!, lockedOut: ["a"] } });
+  const undone = next({ current: { ...base.current!, buzzOpen: false, buzzer: "a" }, undone: 1 });
+  expect(soundEvents(afterWrong, undone)).toEqual([]);
+});
+
+test("time's up still plays when an undo happened in the same update", () => {
+  const undoneAndOver = next({ phase: "over", current: null, undone: 1 });
+  expect(soundEvents(base, undoneAndOver)).toEqual([{ kind: "timeUp" }]);
 });

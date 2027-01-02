@@ -240,6 +240,107 @@ test("a new room waits in the lobby, and tiles can't open until the game starts"
   [host, ...players.map((p) => p.c)].forEach((c) => c.close());
 });
 
+test("the host can undo a Wrong: points, sips and the buzz go back", async () => {
+  const { host, players } = await setup(["Aina", "Ben"]);
+  const [a, b] = players;
+  host.send({ t: "open", k: "4-3" }); // 800 points, 3 sips
+  await a.c.until((s) => !!s.current);
+  a.c.send({ t: "buzz" });
+  await host.until((s) => s.current?.buzzer === a.id);
+  host.send({ t: "judge", correct: false });
+  let s = await host.until((s) => !!s.lastJudge);
+  expect(s.lastJudge).toEqual({ playerId: a.id, correct: false, points: 800, sips: 3 });
+  b.c.send({ t: "undo" }); // players can't undo
+  await new Promise((r) => setTimeout(r, 60));
+  expect(host.state!.lastJudge).not.toBeNull();
+  host.send({ t: "undo" });
+  s = await host.until((s) => s.undone === 1);
+  expect(s.players.find((p) => p.id === a.id)).toMatchObject({ score: 0, sips: 0 });
+  expect(s.current).toMatchObject({ k: "4-3", buzzer: a.id, lockedOut: [], revealed: false });
+  expect(s.penalty).toBeNull();
+  expect(s.lastJudge).toBeNull();
+  host.send({ t: "undo" }); // nothing left to undo
+  await new Promise((r) => setTimeout(r, 60));
+  expect(host.state!.undone).toBe(1);
+  [host, a.c, b.c].forEach((c) => c.close());
+});
+
+test("an answer can only be judged once, and Undo keeps a tile that was already used", async () => {
+  const { host, players } = await setup(["Aina", "Ben"]);
+  const [a, b] = players;
+  host.send({ t: "open", k: "0-0" }); // 200 points
+  await a.c.until((s) => !!s.current);
+  a.c.send({ t: "buzz" });
+  await host.until((s) => s.current?.buzzer === a.id);
+  host.send({ t: "judge", correct: true });
+  host.send({ t: "judge", correct: true }); // a second R: ignored
+  host.send({ t: "judge", correct: false }); // and a W after Right: ignored
+  await host.until((s) => !!s.current?.rightBy);
+  await new Promise((r) => setTimeout(r, 80));
+  expect(host.state!.players.find((p) => p.id === a.id)!.score).toBe(200);
+  host.send({ t: "close", used: true });
+  // reopen the used tile, judge again, then undo: the tile stays used
+  host.send({ t: "open", k: "0-0" });
+  await b.c.until((s) => s.current?.k === "0-0" && s.current.buzzOpen);
+  b.c.send({ t: "buzz" });
+  await host.until((s) => s.current?.buzzer === b.id);
+  host.send({ t: "judge", correct: false });
+  await host.until((s) => !!s.lastJudge && !s.lastJudge.correct);
+  host.send({ t: "undo" });
+  const s = await host.until((s) => s.undone === 1);
+  expect(s.used["0-0"]).toBe(true);
+  [host, a.c, b.c].forEach((c) => c.close());
+});
+
+test("Undo leaves out players who were removed since", async () => {
+  const { host, players } = await setup(["Aina", "Ben", "Chen"]);
+  const [a, b] = players;
+  host.send({ t: "open", k: "2-1" });
+  await a.c.until((s) => !!s.current);
+  a.c.send({ t: "buzz" });
+  await host.until((s) => s.current?.buzzer === a.id);
+  host.send({ t: "judge", correct: false });
+  await host.until((s) => !!s.current?.lockedOut.includes(a.id));
+  b.c.send({ t: "buzz" });
+  await host.until((s) => s.current?.buzzer === b.id);
+  host.send({ t: "judge", correct: false });
+  await host.until((s) => !!s.current?.lockedOut.includes(b.id));
+  host.send({ t: "removePlayer", playerId: a.id });
+  await host.until((s) => !s.players.some((p) => p.id === a.id));
+  host.send({ t: "undo" });
+  const s = await host.until((s) => s.undone === 1);
+  expect(s.current!.lockedOut).toEqual([]);
+  expect(s.current!.buzzer).toBe(b.id);
+  [host, ...players.map((p) => p.c)].forEach((c) => c.close());
+});
+
+test("the host can undo a Right even after going back to the board", async () => {
+  const { host, players } = await setup(["Aina"]);
+  const [a] = players;
+  host.send({ t: "open", k: "1-0" }); // 200 points
+  await a.c.until((s) => !!s.current);
+  a.c.send({ t: "buzz" });
+  await host.until((s) => s.current?.buzzer === a.id);
+  host.send({ t: "judge", correct: true });
+  await host.until((s) => !!s.current?.rightBy);
+  host.send({ t: "close", used: true });
+  let s = await host.until((s) => s.current === null && !!s.used["1-0"]);
+  expect(s.players[0].score).toBe(200);
+  host.send({ t: "undo" });
+  s = await host.until((s) => s.undone === 1);
+  expect(s.players[0].score).toBe(0);
+  expect(s.used["1-0"]).toBeUndefined();
+  expect(s.current).toMatchObject({ k: "1-0", buzzer: a.id, revealed: false, rightBy: null });
+  // opening another tile means the old judgement can no longer be undone
+  host.send({ t: "judge", correct: true });
+  await host.until((s) => !!s.lastJudge);
+  host.send({ t: "close", used: true });
+  host.send({ t: "open", k: "1-1" });
+  s = await host.until((s) => s.current?.k === "1-1");
+  expect(s.lastJudge).toBeNull();
+  [host, a.c].forEach((c) => c.close());
+});
+
 test("marking right records who got it; showing the answer doesn't", async () => {
   const { host, players } = await setup(["Aina", "Ben"]);
   host.send({ t: "open", k: "0-1" });

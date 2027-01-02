@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScoreToasts } from "../components/ScoreToasts";
 import { Board, sipText } from "../components/Board";
-import { COLOURS, ConnBadge, Message, Shell } from "../components/common";
+import { ConnBadge, Message, Shell } from "../components/common";
 import { hostKey, store } from "../storage";
 import { useRoom } from "../useRoom";
 import { LEVEL_NAMES, tileOf } from "../../shared/questions";
@@ -13,6 +13,9 @@ import { FinalScores } from "../components/FinalScores";
 import { Countdown } from "../components/Countdown";
 import { StartPanel } from "../components/StartPanel";
 import { SoundCheck } from "../components/SoundCheck";
+import { HostSettings } from "../components/HostSettings";
+import { HostPlayer } from "../components/HostPlayer";
+import { useHostKeys } from "../useHostKeys";
 
 export function Host({ code }: { code: string }) {
   const token = useMemo(() => store.get(hostKey(code)), [code]);
@@ -31,6 +34,34 @@ export function Host({ code }: { code: string }) {
   const [newName, setNewName] = useState("");
   const [armed, setArmed] = useState(false);
   const armTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // The answer stays covered on the laptop until the host peeks.
+  const [peek, setPeek] = useState(false);
+  const openK = state?.current?.k ?? null;
+  useEffect(() => { setPeek(false); }, [openK]);
+  // After Right, go back to the board by itself, unless the host wants to stay.
+  const AUTO_BACK_SECS = 4;
+  const rightKey = state?.current?.rightBy ? `${state.current.k}:${state.current.rightBy}` : null;
+  const [autoLeft, setAutoLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (!rightKey) { setAutoLeft(null); return; }
+    setAutoLeft(AUTO_BACK_SECS);
+    const iv = setInterval(() => setAutoLeft((n) => (n === null ? null : Math.max(0, n - 1))), 1000);
+    return () => clearInterval(iv);
+  }, [rightKey]);
+  useEffect(() => {
+    // If the connection is down, wait at zero and go back once it returns.
+    if (autoLeft === 0 && rightKey && status === "online") { setAutoLeft(null); send({ t: "close", used: true }); }
+  }, [autoLeft, rightKey, send, status]);
+  // Keyboard shortcuts. Hooks must run on every render, so this sits above the early returns.
+  const live = state?.current ?? null;
+  useHostKeys({
+    r: () => { if (live?.buzzer && !live.rightBy && !live.revealed) send({ t: "judge", correct: true }); },
+    w: () => { if (live?.buzzer && !live.rightBy && !live.revealed) send({ t: "judge", correct: false }); },
+    Space: () => { if (live && !live.revealed) send({ t: "reveal" }); },
+    a: () => setPeek((x) => !x),
+    Enter: () => { if (live) send({ t: "close", used: true }); },
+    u: () => { if (state?.lastJudge) { setAutoLeft(null); send({ t: "undo" }); } },
+  });
 
   if (!token) return <Message title="This room belongs to another device">Only the laptop that made room {code} can host it. <a href="/">Start a new game</a>.</Message>;
   if (error && !state) return <Message title="Can't open this room">{error} <a href="/">Start a new game</a>.</Message>;
@@ -42,6 +73,13 @@ export function Host({ code }: { code: string }) {
   const pts = tile?.points ?? 0;
   const name = (id: string | null) => state.players.find((p) => p.id === id)?.name ?? "Someone";
   const joinUrl = `${location.origin}/play/${code}`;
+
+  const undoBar = state.lastJudge && (
+    <div className="undobar">
+      <span><b>{name(state.lastJudge.playerId)}</b> marked {state.lastJudge.correct ? `Right (+${state.lastJudge.points})` : `Wrong (−${state.lastJudge.points}, ${sipText(state.lastJudge.sips)})`}</span>
+      <button className="hb small" onClick={() => { setAutoLeft(null); send({ t: "undo" }); }}>Undo</button>
+    </div>
+  );
 
   const reset = () => {
     if (armed) { clearTimeout(armTimer.current); setArmed(false); send({ t: "reset" }); return; }
@@ -55,24 +93,13 @@ export function Host({ code }: { code: string }) {
       <span className="code">Room <b>{code}</b></span>
       <span className="lvl">{LEVEL_NAMES[state.level]} · Set {state.set}</span>
       <a className="hb pri" href={`/tv/${code}`} target="_blank" rel="noreferrer">Open TV board</a>
-      <button className="hb" aria-pressed={state.sound.on} onClick={() => send({ t: "sound", on: !state.sound.on })}>{state.sound.on ? "TV sound on" : "TV sound off"}</button>
-      {state.sound.on && <button className="hb" onClick={() => send({ t: "soundTest" })}>Test TV sound</button>}
-      <button className="hb" aria-pressed={state.phoneQuestions} onClick={() => send({ t: "phoneQuestions", on: !state.phoneQuestions })} title="Whether players' phones show the question, or only its category and points">{state.phoneQuestions ? "Questions on phones" : "Questions on TV only"}</button>
-      {state.sound.on && (
-        <select className="hb" aria-label="TV volume" value={String(state.sound.volume <= 0.4 ? 0.35 : state.sound.volume >= 0.9 ? 1 : 0.7)} onChange={(e) => send({ t: "sound", volume: Number(e.target.value) })}>
-          <option value="0.35">Quiet</option>
-          <option value="0.7">Normal</option>
-          <option value="1">Loud</option>
-        </select>
-      )}
-      {state.phase !== "lobby" && state.phase !== "countdown" && <button className="hb" onClick={() => send({ t: "lobby" })}>Back to lobby</button>}
-      <button className={`hb${armed ? " arm" : ""}`} onClick={reset}>{armed ? "Tap again to reset" : "Reset game"}</button>
+      <HostSettings state={state} send={send} onReset={reset} resetArmed={armed} />
     </>}>
       <ScoreToasts state={state} />
       <main className="host">
         {error && <p className="err">{error}</p>}
         {state.phase !== "lobby" && state.sound.on && state.sound.tvs > 0 && state.sound.tvReady === 0 && (
-          <p className="soundwarn">TV sound isn't on yet. Press OK or any button on the TV remote, or Enable sound on the TV screen, then use Test TV sound.</p>
+          <p className="soundwarn">TV sound isn't on yet. Press OK or any button on the TV remote, or Enable sound on the TV screen, then play a test sound from Settings.</p>
         )}
         {state.phase === "playing" && (
           <div className="clockbar">
@@ -88,6 +115,7 @@ export function Host({ code }: { code: string }) {
             {state.clock?.paused && <span className="note">Paused: tiles and buzzers wait until you resume.</span>}
           </div>
         )}
+        {undoBar}
         {cur && q && key ? (
           <section className="hostq">
             <div className="qtop">
@@ -97,14 +125,25 @@ export function Host({ code }: { code: string }) {
             </div>
             {q[3] ? <img className="hpic" src={q[3]} alt="Picture clue" /> : null}
             <p className="hq">{q[0]}</p>
-            <p className="peek">Answer, only on your screen: <b>{q[1]}</b> <span>{q[2]}</span></p>
+            {peek || cur.revealed ? (
+              <button className="peek open" onClick={() => setPeek(false)} title="Tap to cover the answer">Answer: <b>{q[1]}</b> <span>{q[2]}</span></button>
+            ) : (
+              <button className="peek" onClick={() => setPeek(true)}>Tap to peek at the answer (A). Only your screen shows it.</button>
+            )}
             <div className="buzzbox">
-              {cur.buzzer ? (
+              {cur.rightBy ? (
+                <>
+                  <p className="who"><b>{name(cur.rightBy)}</b> got it right!</p>
+                  {autoLeft !== null && autoLeft > 0 && (
+                    <p className="note">Back to the board in {autoLeft}… <button className="hb small" onClick={() => setAutoLeft(null)}>Stay here</button></p>
+                  )}
+                </>
+              ) : cur.buzzer ? (
                 <>
                   <p className="who"><b>{name(cur.buzzer)}</b> buzzed first</p>
                   <div className="row">
-                    <button className="big ok" onClick={() => send({ t: "judge", correct: true })}>Right (+{pts})</button>
-                    <button className="big bad" onClick={() => send({ t: "judge", correct: false })}>Wrong (−{pts}, takes {sipText(key.sips)})</button>
+                    <button className="big ok" onClick={() => send({ t: "judge", correct: true })}>Right (+{pts}) <kbd>R</kbd></button>
+                    <button className="big bad" onClick={() => send({ t: "judge", correct: false })}>Wrong (−{pts}, takes {sipText(key.sips)}) <kbd>W</kbd></button>
                   </div>
                 </>
               ) : cur.revealed ? (
@@ -117,9 +156,9 @@ export function Host({ code }: { code: string }) {
               {cur.lockedOut.length > 0 && <p className="note">Already tried: {cur.lockedOut.map(name).join(", ")}</p>}
             </div>
             <div className="row wrap">
-              {!cur.revealed && <button className="big sec" onClick={() => send({ t: "reveal" })}>Show answer on TV</button>}
+              {!cur.revealed && <button className="big sec" onClick={() => send({ t: "reveal" })}>Show answer on TV <kbd>Space</kbd></button>}
               {!cur.revealed && (cur.lockedOut.length > 0 || cur.buzzer) && <button className="big sec" onClick={() => send({ t: "reopenBuzz" })}>Reset buzzers</button>}
-              <button className="big pri" onClick={() => send({ t: "close", used: true })}>Back to board</button>
+              <button className="big pri" onClick={() => send({ t: "close", used: true })}>Back to board <kbd>Enter</kbd></button>
               <button className="big sec" onClick={() => send({ t: "close", used: false })}>Put tile back</button>
             </div>
           </section>
@@ -160,26 +199,7 @@ export function Host({ code }: { code: string }) {
           {state.players.length === 0 && <p className="note">Nobody yet. Open the TV board so friends can scan the QR code, or add someone without a phone below.</p>}
           <div className="plist">
             {state.players.map((p, i) => (
-              <div className="pl" key={p.id} style={{ "--c": COLOURS[i % COLOURS.length] } as React.CSSProperties}>
-                <div className="pname">
-                  <span className={`dot${p.connected || p.manual ? " on" : ""}`} title={p.manual ? "No phone" : p.connected ? "Connected" : "Offline"} />
-                  {p.name}
-                </div>
-                <div className="sc">{p.score}</div>
-                <div className="sips">{sipText(p.sips)} taken</div>
-                <div className="row">
-                  <button onClick={() => send({ t: "score", playerId: p.id, delta: -100 })}>−100</button>
-                  <button onClick={() => send({ t: "score", playerId: p.id, delta: 100 })}>+100</button>
-                </div>
-                {cur && !cur.buzzer && key && (
-                  <div className="row"><button className="ok" onClick={() => send({ t: "score", playerId: p.id, delta: pts })}>Give {pts}</button></div>
-                )}
-                <div className="row small">
-                  <button onClick={() => send({ t: "sips", playerId: p.id, delta: -1 })} aria-label={`One sip fewer for ${p.name}`}>− sip</button>
-                  <button onClick={() => send({ t: "sips", playerId: p.id, delta: 1 })} aria-label={`One more sip for ${p.name}`}>+ sip</button>
-                  <button onClick={() => send({ t: "removePlayer", playerId: p.id })} aria-label={`Remove ${p.name}`}>Remove</button>
-                </div>
-              </div>
+              <HostPlayer key={p.id} p={p} index={i} give={cur && !cur.buzzer && !cur.rightBy && key ? pts : null} send={send} />
             ))}
           </div>
           <form className="addp" onSubmit={(e) => { e.preventDefault(); if (newName.trim()) { send({ t: "addPlayer", name: newName }); setNewName(""); } }}>

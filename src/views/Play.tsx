@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { placeLine } from "../place";
 import { sipText } from "../components/Board";
 import { ConnBadge, Message } from "../components/common";
 import { playerKey, store } from "../storage";
@@ -94,11 +95,16 @@ export function Play({ code }: { code: string }) {
   const buzzerName = state.players.find((p) => p.id === cur?.buzzer)?.name;
 
   let label = state.clock?.paused ? "Game paused" : "Wait for the next question";
-  if (cur?.revealed) label = "Answer is on the TV";
-  else if (cur?.buzzer === me) label = "You buzzed first! Answer now";
-  else if (cur?.buzzer) label = `${buzzerName} got it first`;
-  else if (locked) label = "You've had your turn on this one";
-  else if (canBuzz) label = "BUZZ!";
+  let why = state.clock?.paused ? "The host has paused the clock. Buzzing comes back when they resume." : "The host is picking the next tile.";
+  if (cur?.rightBy === me) { label = "You got it!"; why = key ? `+${key.points} points` : ""; }
+  else if (cur?.revealed) { label = "Answer is on the TV"; why = "This one is done. Wait for the next tile."; }
+  else if (cur?.buzzer === me) { label = "You buzzed first! Answer now"; why = "Say your answer out loud for the host."; }
+  else if (cur?.buzzer) { label = `${buzzerName} got it first`; why = "If they get it wrong, buzzing opens again for everyone else."; }
+  else if (cur && !cur.buzzOpen) { label = "Everyone has had a turn"; why = "The host will show the answer."; }
+  else if (locked) { label = "You've had your turn on this one"; why = "You already tried this question. Others can still buzz."; }
+  else if (state.clock?.paused && cur) { label = "Game paused"; }
+  else if (canBuzz) { label = "BUZZ!"; why = ""; }
+  const standing = placeLine(state.players, me);
 
   const buzz = () => {
     if (!canBuzz) return;
@@ -164,6 +170,7 @@ export function Play({ code }: { code: string }) {
         <div><span className="sc">{self.score}</span><small>points</small></div>
         <div><span className="sc">{self.sips}</span><small>{self.sips === 1 ? "sip" : "sips"} taken</small></div>
       </div>
+      <p className="standing" role="status">{standing}</p>
       {cur && key && (state.phoneQuestions ? (
         <p className="pq"><b>{key.cat.t} · {key.points}</b>{key.q[3] ? <img className="ppic" src={key.q[3]} alt="Picture clue" /> : null}{key.q[0]}</p>
       ) : (
@@ -176,6 +183,7 @@ export function Play({ code }: { code: string }) {
         <button className={`buzz${canBuzz ? " live" : ""}`} onClick={buzz} disabled={!canBuzz} aria-live="polite">{label}</button>
         {tickOn && canBuzz && <TickSwitch onTap={buzz} />}
       </div>
+      {why && <p className="why">{why}</p>}
       {key && <p className="note">Wrong answer on this one: lose {key.points} points and take {sipText(key.sips)} of your drink.</p>}
     </main>
   );

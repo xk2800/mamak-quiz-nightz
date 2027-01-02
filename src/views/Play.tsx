@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { TurnClock } from "../components/TurnClock";
 import { placeLine } from "../place";
 import { sipText } from "../components/Board";
 import { ConnBadge, Message } from "../components/common";
@@ -91,15 +92,23 @@ export function Play({ code }: { code: string }) {
   const cur = state.current;
   const key = cur ? tileOf(state.level, state.set, cur.k) : null;
   const locked = !!cur?.lockedOut.includes(me);
-  const canBuzz = !!cur && cur.buzzOpen && !cur.buzzer && !locked && !cur.revealed;
+  const inLine = cur ? cur.queue.indexOf(me) : -1;
+  const paused = !!state.clock?.paused;
+  // Free to buzz, or someone else is answering and you can join the line behind them.
+  const canBuzz = !!cur && !cur.revealed && !locked && !paused && inLine < 0 &&
+    ((cur.buzzOpen && !cur.buzzer) || (!!cur.buzzer && cur.buzzer !== me));
+  const joinsLine = canBuzz && !!cur?.buzzer;
   const buzzerName = state.players.find((p) => p.id === cur?.buzzer)?.name;
 
   let label = state.clock?.paused ? "Game paused" : "Wait for the next question";
   let why = state.clock?.paused ? "The host has paused the clock. Buzzing comes back when they resume." : "The host is picking the next tile.";
   if (cur?.rightBy === me) { label = "You got it!"; why = key ? `+${key.points} points` : ""; }
   else if (cur?.revealed) { label = "Answer is on the TV"; why = "This one is done. Wait for the next tile."; }
-  else if (cur?.buzzer === me) { label = "You buzzed first! Answer now"; why = "Say your answer out loud for the host."; }
-  else if (cur?.buzzer) { label = `${buzzerName} got it first`; why = "If they get it wrong, buzzing opens again for everyone else."; }
+  else if (cur?.buzzer === me) { label = "Your turn! Answer now"; why = state.turn ? "Say your answer out loud before your time runs out." : "Say your answer out loud for the host."; }
+  else if (inLine >= 0) { label = inLine === 0 ? "You're next in line" : `You're number ${inLine + 1} in line`; why = `If ${buzzerName} gets it wrong, the next in line gets a turn.`; }
+  else if (joinsLine) { label = "Buzz to get in line"; why = `${buzzerName} is answering. Buzz now to go next if they get it wrong.`; }
+  else if (cur?.buzzer && locked) { label = "You've had your turn on this one"; why = `${buzzerName} is answering now.`; }
+  else if (cur?.buzzer) { label = `${buzzerName} is answering`; why = "If they get it wrong, buzzing opens again for everyone else."; }
   else if (cur && !cur.buzzOpen) { label = "Everyone has had a turn"; why = "The host will show the answer."; }
   else if (locked) { label = "You've had your turn on this one"; why = "You already tried this question. Others can still buzz."; }
   else if (state.clock?.paused && cur) { label = "Game paused"; }
@@ -177,8 +186,9 @@ export function Play({ code }: { code: string }) {
         <p className="pq"><b>{key.cat.t} · {key.points}</b>Look at the TV for the question.</p>
       ))}
       {penalty?.playerId === me && (
-        <div className="penalty mine" role="alert">Wrong answer! Take {sipText(penalty.sips)} of your drink.</div>
+        <div className="penalty mine" role="alert">{penalty.timedOut ? "Time's up!" : "Wrong answer!"} Take {sipText(penalty.sips)} of your drink.</div>
       )}
+      {cur?.buzzer === me && state.turn?.playerId === me && <TurnClock turn={state.turn} big />}
       <div className="buzzwrap">
         <button className={`buzz${canBuzz ? " live" : ""}`} onClick={buzz} disabled={!canBuzz} aria-live="polite">{label}</button>
         {tickOn && canBuzz && <TickSwitch onTap={buzz} />}

@@ -3,11 +3,11 @@
 // applies them and the caller broadcasts the new state.
 
 import { isLevel, isSet, parseKey, tileOf, type Level } from "../shared/questions";
-import { GAME_MINUTES_MAX, INTRO_SECONDS, MAX_PLAYERS, NAME_MAX, type Phase, type RoomState } from "../shared/protocol";
+import { ANSWER_SECS_DEFAULT, ANSWER_SECS_MAX, GAME_MINUTES_MAX, INTRO_SECONDS, MAX_PLAYERS, NAME_MAX, type Phase, type RoomState } from "../shared/protocol";
 
 /** Timing knobs. Tests shrink these so a "minute" takes milliseconds. */
-export interface Timing { introMs: number; minuteMs: number }
-export const REAL_TIMING: Timing = { introMs: INTRO_SECONDS * 1000, minuteMs: 60_000 };
+export interface Timing { introMs: number; minuteMs: number; secondMs?: number }
+export const REAL_TIMING: Timing = { introMs: INTRO_SECONDS * 1000, minuteMs: 60_000, secondMs: 1000 };
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // no I or O
 const ROOM_IDLE_MS = 6 * 60 * 60 * 1000;
@@ -48,11 +48,17 @@ export class Room {
   sound = { on: true, volume: 0.7 };
   /** What the last Right or Wrong changed, so the host can undo it. */
   private lastJudge: null | {
-    playerId: string; correct: boolean; points: number; sips: number;
+    playerId: string; correct: boolean; points: number; sips: number; timedOut: boolean;
     before: { current: NonNullable<Room["current"]>; used: Record<string, true>; penalty: Room["penalty"] };
     board: string;
   } = null;
   private undoneCount = 0;
+  /** Seconds a player gets to answer after buzzing. 0 means no limit. */
+  answerSecs = ANSWER_SECS_DEFAULT;
+  private turnTimer: ReturnType<typeof setTimeout> | undefined;
+  private turnEndsAt = 0;
+  private turnLeft = 0;
+  private turnTotal = 0;
   /** Phones show the question text unless the host turns this off. */
   phoneQuestions = true;
   private soundTest = 0;
@@ -94,7 +100,7 @@ export class Room {
         manual: p.manual,
       })),
       used: this.used,
-      current: this.current && { ...this.current, lockedOut: [...this.current.lockedOut] },
+      current: this.current && { ...this.current, lockedOut: [...this.current.lockedOut], queue: [...this.current.queue] },
       hostConnected: this.hostSockets > 0,
       sound: {
         ...this.sound,
@@ -104,8 +110,17 @@ export class Room {
       },
       lastJudge: this.lastJudge && {
         playerId: this.lastJudge.playerId, correct: this.lastJudge.correct,
-        points: this.lastJudge.points, sips: this.lastJudge.sips,
+        points: this.lastJudge.points, sips: this.lastJudge.sips, timedOut: this.lastJudge.timedOut,
       },
+      answerSecs: this.answerSecs,
+      turn: this.turnTotal > 0 && this.current?.buzzer
+        ? {
+            playerId: this.current.buzzer,
+            msLeft: this.paused ? this.turnLeft : Math.max(0, this.turnEndsAt - Date.now()),
+            totalMs: this.turnTotal,
+            paused: this.paused,
+          }
+        : null,
       undone: this.undoneCount,
       phoneQuestions: this.phoneQuestions,
       penalty: this.penalty,
@@ -133,12 +148,11 @@ export class Room {
   removePlayer(id: string) {
     this.players = this.players.filter((p) => p.id !== id);
     if (this.lastJudge?.playerId === id) this.lastJudge = null;
-    if (this.current) {
-      if (this.current.buzzer === id) {
-        this.current.buzzer = null;
-        this.current.buzzOpen = !this.current.revealed;
-      }
-      this.current.lockedOut = this.current.lockedOut.filter((x) => x !== id);
+    const c = this.current;
+    if (c) {
+      c.queue = c.queue.filter((x) => x !== id);
+      c.lockedOut = c.lockedOut.filter((x) => x !== id);
+      if (c.buzzer === id) this.nextInLine();
     }
   }
 
@@ -152,6 +166,75 @@ export class Room {
   private schedule(ms: number, fn: () => void) {
     clearTimeout(this.timer);
     this.timer = setTimeout(fn, Math.max(0, ms));
+  }
+
+  private get secondMs() { return this.timing.secondMs ?? 1000; }
+
+  /** Start the answering player's clock, if the host set an answer time. */
+  private startTurn() {
+    this.stopTurn();
+    if (this.answerSecs <= 0 || !this.current?.buzzer || this.phase !== "playing") return;
+    this.turnTotal = this.answerSecs * this.secondMs;
+    if (this.paused) { this.turnLeft = this.turnTotal; return; }
+    this.turnEndsAt = Date.now() + this.turnTotal;
+    this.turnTimer = setTimeout(() => this.turnTimeout(), this.turnTotal);
+  }
+
+  private stopTurn() {
+    clearTimeout(this.turnTimer);
+    this.turnTimer = undefined;
+    this.turnEndsAt = 0;
+    this.turnLeft = 0;
+    this.turnTotal = 0;
+  }
+
+  /** The answering player ran out of time: it counts as a wrong answer. */
+  private turnTimeout() {
+    if (this.paused || !this.current?.buzzer) return;
+    if (this.judge(false, true)) this.onChange();
+  }
+
+  /**
+   * After a wrong answer (or a removed player), the next person who buzzed in
+   * gets their turn. With nobody waiting, buzzing opens for whoever hasn't tried.
+   */
+  private nextInLine() {
+    const c = this.current;
+    if (!c) return;
+    c.buzzer = null;
+    while (c.queue.length > 0) {
+      const id = c.queue.shift()!;
+      if (this.player(id) && !c.lockedOut.includes(id)) {
+        c.buzzer = id;
+        c.buzzOpen = false;
+        this.startTurn();
+        return;
+      }
+    }
+    this.stopTurn();
+    c.buzzOpen = !c.revealed && this.players.some((x) => !c.lockedOut.includes(x.id));
+  }
+
+  /** Host setting: seconds to answer after a buzz, 0 for no limit. */
+  setAnswerTime(secs: unknown): boolean {
+    if (typeof secs !== "number" || !Number.isFinite(secs)) return false;
+    const s = Math.min(ANSWER_SECS_MAX, Math.max(0, Math.round(secs)));
+    if (s === this.answerSecs) return false;
+    this.answerSecs = s;
+    if (s === 0) this.stopTurn();
+    return true;
+  }
+
+  /** Give the answering player a few more seconds. */
+  moreTime(secs: unknown): boolean {
+    if (this.turnTotal <= 0 || !this.current?.buzzer || typeof secs !== "number" || !Number.isFinite(secs)) return false;
+    const ms = Math.min(60, Math.max(1, Math.round(secs))) * this.secondMs;
+    this.turnTotal += ms;
+    if (this.paused) { this.turnLeft += ms; return true; }
+    this.turnEndsAt += ms;
+    clearTimeout(this.turnTimer);
+    this.turnTimer = setTimeout(() => this.turnTimeout(), Math.max(0, this.turnEndsAt - Date.now()));
+    return true;
   }
 
   /** Start from the lobby: a short 3-2-1, then a game clock of `minutes`. */
@@ -187,6 +270,10 @@ export class Room {
     this.clockLeft = Math.max(0, this.clockEndsAt - Date.now());
     this.paused = true;
     clearTimeout(this.timer);
+    if (this.turnTotal > 0) {
+      this.turnLeft = Math.max(0, this.turnEndsAt - Date.now());
+      clearTimeout(this.turnTimer);
+    }
     return true;
   }
 
@@ -195,6 +282,10 @@ export class Room {
     this.paused = false;
     this.clockEndsAt = Date.now() + this.clockLeft;
     this.schedule(this.clockLeft, () => this.timeUp());
+    if (this.turnTotal > 0 && this.current?.buzzer) {
+      this.turnEndsAt = Date.now() + this.turnLeft;
+      this.turnTimer = setTimeout(() => this.turnTimeout(), this.turnLeft);
+    }
     return true;
   }
 
@@ -229,6 +320,7 @@ export class Room {
   finish(): boolean {
     if (this.phase !== "playing") return false;
     clearTimeout(this.timer);
+    this.stopTurn();
     if (this.current?.revealed) this.used[this.current.k] = true;
     this.current = null;
     this.lastJudge = null;
@@ -266,6 +358,7 @@ export class Room {
   toLobby(): boolean {
     if (this.phase === "lobby") return false;
     clearTimeout(this.timer);
+    this.stopTurn();
     this.phase = "lobby";
     this.paused = false;
     this.lastJudge = null;
@@ -276,19 +369,31 @@ export class Room {
 
   open(k: unknown): boolean {
     if (this.phase !== "playing" || this.paused || !parseKey(k)) return false;
-    this.current = { k: k as string, revealed: false, buzzOpen: true, buzzer: null, lockedOut: [], rightBy: null };
+    this.stopTurn();
+    this.current = { k: k as string, revealed: false, buzzOpen: true, buzzer: null, lockedOut: [], rightBy: null, queue: [] };
     this.lastJudge = null;
     this.penalty = null;
     return true;
   }
 
-  /** First buzz wins. Returns true if this buzz took the question. */
+  /**
+   * First buzz wins and starts that player's answer clock. Anyone who buzzes
+   * while someone is answering joins the line, in the order they buzzed.
+   * Returns true if the room changed.
+   */
   buzz(playerId: string): boolean {
     const c = this.current;
-    if (!c || !c.buzzOpen || c.buzzer || c.revealed || this.paused) return false;
+    if (!c || c.revealed || this.paused || this.phase !== "playing") return false;
     if (c.lockedOut.includes(playerId) || !this.player(playerId)) return false;
-    c.buzzer = playerId;
-    c.buzzOpen = false;
+    if (!c.buzzer) {
+      if (!c.buzzOpen) return false;
+      c.buzzer = playerId;
+      c.buzzOpen = false;
+      this.startTurn();
+      return true;
+    }
+    if (c.buzzer === playerId || c.queue.includes(playerId)) return false;
+    c.queue.push(playerId);
     return true;
   }
 
@@ -305,20 +410,21 @@ export class Room {
     this.set = n;
     this.lastJudge = null;
     this.used = {};
+    this.stopTurn();
     this.current = null;
     this.penalty = null;
     return true;
   }
 
   /** Judge the player who buzzed. Right: points and reveal. Wrong: lose points, drink, others may buzz. */
-  judge(correct: boolean): boolean {
+  judge(correct: boolean, timedOut = false): boolean {
     const c = this.current, t = this.tile();
     if (!c || !t || !c.buzzer || c.rightBy || c.revealed) return false; // already judged
     const p = this.player(c.buzzer);
     if (!p) return false;
     this.lastJudge = {
-      playerId: p.id, correct, points: t.points, sips: correct ? 0 : t.sips,
-      before: { current: { ...c, lockedOut: [...c.lockedOut] }, used: { ...this.used }, penalty: this.penalty },
+      playerId: p.id, correct, points: t.points, sips: correct ? 0 : t.sips, timedOut,
+      before: { current: { ...c, lockedOut: [...c.lockedOut], queue: [...c.queue] }, used: { ...this.used }, penalty: this.penalty },
       board: `${this.level}-${this.set}`,
     };
     if (correct) {
@@ -326,13 +432,14 @@ export class Room {
       c.revealed = true;
       c.rightBy = p.id;
       c.buzzOpen = false;
+      c.queue = [];
+      this.stopTurn();
     } else {
       p.score -= t.points;
       p.sips += t.sips;
-      this.penalty = { id: ++this.penaltyCount, playerId: p.id, sips: t.sips };
+      this.penalty = { id: ++this.penaltyCount, playerId: p.id, sips: t.sips, timedOut };
       c.lockedOut.push(p.id);
-      c.buzzer = null;
-      c.buzzOpen = this.players.some((x) => !c.lockedOut.includes(x.id));
+      this.nextInLine();
     }
     return true;
   }
@@ -347,9 +454,14 @@ export class Room {
     p.score += j.correct ? -j.points : j.points;
     p.sips = Math.max(0, p.sips - j.sips);
     const here = new Set(this.players.map((x) => x.id));
-    this.current = { ...j.before.current, lockedOut: j.before.current.lockedOut.filter((id) => here.has(id)) };
+    this.current = {
+      ...j.before.current,
+      lockedOut: j.before.current.lockedOut.filter((id) => here.has(id)),
+      queue: j.before.current.queue.filter((id) => here.has(id)),
+    };
     this.used = { ...j.before.used };
     this.penalty = null;
+    this.startTurn(); // the player gets a fresh answer clock
     this.undoneCount++;
     return true;
   }
@@ -358,17 +470,21 @@ export class Room {
     if (!this.current) return false;
     this.current.revealed = true;
     this.current.buzzOpen = false;
+    this.current.queue = [];
+    this.stopTurn();
     return true;
   }
 
   reopenBuzz() {
     if (!this.current) return false;
-    Object.assign(this.current, { buzzOpen: true, buzzer: null, lockedOut: [] });
+    Object.assign(this.current, { buzzOpen: true, buzzer: null, lockedOut: [], queue: [] });
+    this.stopTurn();
     return true;
   }
 
   close(markUsed: boolean) {
     if (!this.current) return false;
+    this.stopTurn();
     this.penalty = null;
     if (markUsed) this.used[this.current.k] = true;
     else delete this.used[this.current.k];
@@ -386,6 +502,7 @@ export class Room {
   /** New game: scores, sips and the board start over, and everyone goes back to the lobby. */
   reset() {
     clearTimeout(this.timer);
+    this.stopTurn();
     this.phase = "lobby";
     this.paused = false;
     for (const p of this.players) { p.score = 0; p.sips = 0; }

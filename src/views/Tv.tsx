@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { TurnClock } from "../components/TurnClock";
 import { useLinger } from "../useLinger";
 import { useFlip } from "../useFlip";
 import { ScoreToasts } from "../components/ScoreToasts";
@@ -74,7 +75,8 @@ function useTvSound(state: RoomState | null, clock: { ms: number; paused: boolea
     return () => clearTimeout(t);
   }, [testShown, state?.sound.test]);
 
-  return { enabled, muted, enable, toggleMute, hostOff: !!state && !state.sound.on, testShown, live };
+  const tick = useCallback(() => { if (live) playSound({ kind: "tick" }, volume); }, [live, volume]);
+  return { enabled, muted, enable, toggleMute, hostOff: !!state && !state.sound.on, testShown, live, tick };
 }
 import { Countdown } from "../components/Countdown";
 
@@ -214,12 +216,16 @@ export function Tv({ code }: { code: string }) {
           {oq[3] ? <img className="qpic" src={oq[3]} alt="Picture clue: is it a real photo or AI-generated?" /> : null}
           <p className={oq[3] ? "qtext small" : "qtext"}>{oq[0]}</p>
           {penalty && (
-            <p className="penalty" role="status">{name(penalty.playerId)}: take {sipText(penalty.sips)}!</p>
+            <p className="penalty" role="status">{penalty.timedOut ? `${name(penalty.playerId)} ran out of time: take ${sipText(penalty.sips)}!` : `${name(penalty.playerId)}: take ${sipText(penalty.sips)}!`}</p>
           )}
           {oc.revealed ? (
             <p className="ans">{oq[1]}<small>{oq[2]}</small></p>
           ) : oc.buzzer ? (
-            <p className="buzzed" style={{ "--c": COLOURS[state.players.findIndex((p) => p.id === oc.buzzer) % COLOURS.length] } as React.CSSProperties}>{name(oc.buzzer)} buzzed!</p>
+            <div className="buzzwrap-tv">
+              <p className="buzzed" style={{ "--c": COLOURS[state.players.findIndex((p) => p.id === oc.buzzer) % COLOURS.length] } as React.CSSProperties}>{name(oc.buzzer)} buzzed!</p>
+              {state.turn?.playerId === oc.buzzer && <TurnClock turn={state.turn} big onSecond={sound.tick} />}
+              {oc.queue.length > 0 && <p className="note big">Next in line: {oc.queue.map(name).join(", ")}</p>}
+            </div>
           ) : oc.buzzOpen ? (
             <p className="waiting">Buzzers open…</p>
           ) : null}

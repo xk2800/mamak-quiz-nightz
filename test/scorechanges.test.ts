@@ -5,7 +5,7 @@ import { formatDelta, scoreChanges } from "../src/scoreChanges";
 const player = (id: string, name: string, score: number) => ({ id, name, score, sips: 0, connected: true, manual: false });
 const base = (players: ReturnType<typeof player>[], used: Record<string, true> = {}): RoomState => ({
   code: "ABCD", phase: "playing", countdown: null, clock: null, level: "medium", set: 1, players, used, current: null,
-  hostConnected: true, lastJudge: null, undone: 0, phoneQuestions: true, penalty: null, sound: { on: true, volume: 0.7, tvs: 0, tvReady: 0, test: 0 },
+  hostConnected: true, lastJudge: null, undone: 0, answerSecs: 10, turn: null, phoneQuestions: true, penalty: null, sound: { on: true, volume: 0.7, tvs: 0, tvReady: 0, test: 0 },
 } as RoomState);
 
 test("points going up or down each make a pop-up", () => {
